@@ -93,7 +93,7 @@ export default function MeetingDetailsModal({ meeting, teamName, team, onClose }
             <div>
               <span className="block text-[10px] text-surface-500 uppercase tracking-wider font-semibold">Date</span>
               <span className="text-sm font-medium text-surface-800">
-                {new Date(meeting.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' })}
+                {(() => { const dt = new Date(meeting.date); return `${String(dt.getDate()).padStart(2,'0')}-${String(dt.getMonth()+1).padStart(2,'0')}-${dt.getFullYear()}`; })()}
               </span>
             </div>
             <div>

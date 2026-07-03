@@ -5,14 +5,14 @@ import MeetingDetailsModal from '../components/MeetingDetailsModal';
 import { MeetingModal } from './AdminPanel';
 
 // ─── Helpers ──────────────────────────────────────────────────────
-const fmtDate = (d) =>
-    d
-        ? new Date(d).toLocaleDateString('en-IN', {
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric',
-        })
-        : '—';
+const fmtDate = (d) => {
+    if (!d) return '—';
+    const dt = new Date(d);
+    const dd = String(dt.getDate()).padStart(2, '0');
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const yyyy = dt.getFullYear();
+    return `${dd}-${mm}-${yyyy}`;
+};
 
 const statusBadge = (val, label) => {
     const cfg = {
@@ -38,6 +38,8 @@ function StatCard({ label, value, accent }) {
     );
 }
 
+const DEFAULT_VISIBLE = 3;
+
 // ─── TeamPage ─────────────────────────────────────────────────────
 export default function TeamPage() {
     const { teamId } = useParams();
@@ -47,6 +49,11 @@ export default function TeamPage() {
     const [loading, setLoading] = useState(true);
     const [selectedDetails, setSelectedDetails] = useState(null);
     const [meetingModal, setMeetingModal] = useState(null);
+
+    // Show-more + date-range state
+    const [showAll, setShowAll] = useState(false);
+    const [dateFrom, setDateFrom] = useState('');
+    const [dateTo, setDateTo] = useState('');
 
     const fetchTeam = async () => {
         try {
@@ -110,6 +117,19 @@ export default function TeamPage() {
             )
             : 0;
 
+    // Date-range filter
+    const hasDateFilter = dateFrom || dateTo;
+    const filtered = meetings.filter((m) => {
+        const mDate = new Date(m.date);
+        if (dateFrom && mDate < new Date(dateFrom)) return false;
+        if (dateTo && mDate > new Date(dateTo + 'T23:59:59')) return false;
+        return true;
+    });
+    const visibleMeetings = (showAll || hasDateFilter) ? filtered : filtered.slice(0, DEFAULT_VISIBLE);
+    const hiddenCount = filtered.length - DEFAULT_VISIBLE;
+
+    const clearDates = () => { setDateFrom(''); setDateTo(''); setShowAll(false); };
+
     return (
         <div className="min-h-screen bg-surface-50">
             {/* Nav */}
@@ -161,7 +181,10 @@ export default function TeamPage() {
                 <div className="card p-5">
                     <div className="flex items-center justify-between mb-4">
                         <h2 className="text-base font-bold text-surface-900">
-                            Meetings <span className="text-surface-400 font-normal text-sm">({meetings.length})</span>
+                            Previous Meetings{' '}
+                            <span className="text-surface-400 font-normal text-sm">
+                                ({hasDateFilter ? `${filtered.length} of ${meetings.length}` : meetings.length})
+                            </span>
                         </h2>
                         <button
                             onClick={() => setMeetingModal({ team })}
@@ -170,6 +193,39 @@ export default function TeamPage() {
                             + Add Meeting
                         </button>
                     </div>
+
+                    {/* ── Date-range filter ── */}
+                    {meetings.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2 mb-4 p-3 bg-surface-50 rounded-xl border border-surface-200">
+                            <span className="text-xs font-semibold text-surface-600 shrink-0">Date range:</span>
+                            <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                                <input
+                                    id="tp-date-from"
+                                    type="date"
+                                    value={dateFrom}
+                                    onChange={(e) => { setDateFrom(e.target.value); setShowAll(false); }}
+                                    className="input text-xs py-1 flex-1 min-w-0"
+                                />
+                                <span className="text-surface-400 text-xs shrink-0">→</span>
+                                <input
+                                    id="tp-date-to"
+                                    type="date"
+                                    value={dateTo}
+                                    onChange={(e) => { setDateTo(e.target.value); setShowAll(false); }}
+                                    className="input text-xs py-1 flex-1 min-w-0"
+                                />
+                            </div>
+                            {hasDateFilter && (
+                                <button
+                                    type="button"
+                                    onClick={clearDates}
+                                    className="text-xs text-surface-400 hover:text-red-500 transition-colors shrink-0 font-medium"
+                                >
+                                    ✕ Clear
+                                </button>
+                            )}
+                        </div>
+                    )}
 
                     {meetings.length === 0 ? (
                         <div className="py-10 flex flex-col items-center gap-3 text-center">
@@ -181,9 +237,16 @@ export default function TeamPage() {
                                 + Add your first meeting
                             </button>
                         </div>
+                    ) : filtered.length === 0 ? (
+                        <div className="py-8 text-center">
+                            <p className="text-sm text-surface-400">No meetings found in this date range.</p>
+                            <button type="button" onClick={clearDates} className="mt-2 text-xs text-surface-400 hover:text-surface-700 underline">
+                                Clear filter
+                            </button>
+                        </div>
                     ) : (
                         <div className="flex flex-col gap-3">
-                            {meetings.map((m) => (
+                            {visibleMeetings.map((m) => (
                                 <div
                                     key={m._id}
                                     onClick={() => setSelectedDetails({ meeting: m, teamName: team.name, team })}
@@ -244,6 +307,24 @@ export default function TeamPage() {
                                     </div>
                                 </div>
                             ))}
+
+                            {/* Show More / Show Less */}
+                            {!hasDateFilter && filtered.length > DEFAULT_VISIBLE && (
+                                <div className="flex justify-center pt-1">
+                                    <button
+                                        id="tp-show-more-btn"
+                                        type="button"
+                                        onClick={() => setShowAll((v) => !v)}
+                                        className="flex items-center gap-1.5 text-xs font-semibold text-surface-500 hover:text-surface-800 border border-surface-200 bg-white hover:bg-surface-50 px-5 py-2 rounded-full transition-all"
+                                    >
+                                        {showAll ? (
+                                            <>▲ Show Less</>
+                                        ) : (
+                                            <>▼ Show More <span className="text-surface-400 font-normal">({hiddenCount} more)</span></>
+                                        )}
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>

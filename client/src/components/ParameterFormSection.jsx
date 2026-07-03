@@ -67,6 +67,7 @@ export default function ParameterFormSection({ values = {}, onChange, team }) {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
+  const [filterCategory, setFilterCategory] = useState('All');
 
   const [errorMsg, setErrorMsg] = useState('');
   
@@ -98,9 +99,18 @@ export default function ParameterFormSection({ values = {}, onChange, team }) {
     });
   }, [params, team]);
 
+  /* All unique categories for the dropdown */
+  const categories = useMemo(() => {
+    const cats = [...new Set(activeParams.map(p => p.category).filter(Boolean))].sort();
+    return ['All', ...cats];
+  }, [activeParams]);
+
   /* Sort: empty→red→yellow→green, then by order */
   const sorted = useMemo(() => {
     let list = [...activeParams];
+    if (filterCategory !== 'All') {
+      list = list.filter(p => p.category === filterCategory);
+    }
     if (search.trim()) {
       const q = search.toLowerCase();
       list = list.filter(p =>
@@ -118,7 +128,7 @@ export default function ParameterFormSection({ values = {}, onChange, team }) {
       if (sa !== sb) return sa - sb;
       return (a.order ?? 0) - (b.order ?? 0);
     });
-  }, [activeParams, values, search, filterStatus]);
+  }, [activeParams, values, search, filterStatus, filterCategory]);
 
   if (loading) {
     return (
@@ -196,14 +206,26 @@ export default function ParameterFormSection({ values = {}, onChange, team }) {
         ))}
       </div>
 
-      {/* ── Search ── */}
-      <input
-        type="text"
-        value={search}
-        onChange={e => setSearch(e.target.value)}
-        placeholder="Search parameters…"
-        className="w-full border border-surface-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-surface-400"
-      />
+      {/* ── Search + Category filter ── */}
+      <div className="flex gap-2">
+        <input
+          type="text"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder="Search parameters…"
+          className="flex-1 border border-surface-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-surface-400"
+        />
+        <select
+          value={filterCategory}
+          onChange={e => setFilterCategory(e.target.value)}
+          className="border border-surface-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-surface-400 bg-white min-w-[110px] max-w-[140px]"
+          title="Filter by category"
+        >
+          {categories.map(c => (
+            <option key={c} value={c}>{c}</option>
+          ))}
+        </select>
+      </div>
 
       {/* ── Param cards ── */}
       <div className="flex flex-col gap-2 max-h-[480px] overflow-y-auto pr-1">

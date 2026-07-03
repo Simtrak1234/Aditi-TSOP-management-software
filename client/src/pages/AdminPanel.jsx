@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api';
 import MeetingDetailsModal from '../components/MeetingDetailsModal';
@@ -104,6 +104,230 @@ function PasswordGate({ onUnlock }) {
           ← Back to Dashboard
         </Link>
       </div>
+    </div>
+  );
+}
+
+// ─── Team Category Manager ────────────────────────────────────────
+// Inline widget rendered inside the expanded team panel
+function TeamCategoryManager({ team, onCategoriesUpdated }) {
+  const [categories, setCategories] = useState(team.customCategories || []);
+  const [newCat, setNewCat] = useState('');
+  const [editIdx, setEditIdx] = useState(null); // index being edited
+  const [editVal, setEditVal] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const persist = async (cats) => {
+    setSaving(true);
+    try {
+      await api.put(`/api/teams/${team._id}`, { customCategories: cats });
+      setCategories(cats);
+      onCategoriesUpdated(team._id, cats);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addCategory = async () => {
+    const trimmed = newCat.trim();
+    if (!trimmed || categories.includes(trimmed)) return;
+    await persist([...categories, trimmed]);
+    setNewCat('');
+  };
+
+  const deleteCategory = async (idx) => {
+    const updated = categories.filter((_, i) => i !== idx);
+    await persist(updated);
+  };
+
+  const startEdit = (idx) => {
+    setEditIdx(idx);
+    setEditVal(categories[idx]);
+  };
+
+  const commitEdit = async () => {
+    const trimmed = editVal.trim();
+    if (!trimmed) { setEditIdx(null); return; }
+    const updated = categories.map((c, i) => (i === editIdx ? trimmed : c));
+    await persist(updated);
+    setEditIdx(null);
+  };
+
+  return (
+    <div className="mt-4 border-t border-surface-100 pt-4">
+      <p className="text-xs font-bold text-surface-500 uppercase tracking-wide mb-2">Custom Categories</p>
+
+      {/* Category list */}
+      <div className="flex flex-col gap-1.5 mb-3">
+        {categories.length === 0 && (
+          <p className="text-xs text-surface-400 italic">No custom categories yet.</p>
+        )}
+        {categories.map((cat, idx) => (
+          <div key={idx} className="flex items-center gap-2 bg-surface-50 border border-surface-200 rounded-lg px-3 py-1.5">
+            {editIdx === idx ? (
+              <>
+                <input
+                  id={`edit-cat-${team._id}-${idx}`}
+                  value={editVal}
+                  onChange={e => setEditVal(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') setEditIdx(null); }}
+                  className="flex-1 text-xs border border-surface-300 rounded px-2 py-0.5 focus:outline-none focus:ring-1 focus:ring-surface-400"
+                  autoFocus
+                />
+                <button
+                  id={`save-cat-${team._id}-${idx}`}
+                  onClick={commitEdit}
+                  disabled={saving}
+                  className="text-xs font-semibold text-green-700 hover:text-green-900 px-1"
+                >Save</button>
+                <button onClick={() => setEditIdx(null)} className="text-xs text-surface-400 hover:text-surface-700 px-1">✕</button>
+              </>
+            ) : (
+              <>
+                <span className="flex-1 text-xs text-surface-700 font-medium">{cat}</span>
+                <button
+                  id={`edit-cat-btn-${team._id}-${idx}`}
+                  onClick={() => startEdit(idx)}
+                  className="text-[10px] text-surface-400 hover:text-surface-700 font-semibold px-1.5 py-0.5 rounded hover:bg-surface-200 transition-colors"
+                >Edit</button>
+                <button
+                  id={`del-cat-${team._id}-${idx}`}
+                  onClick={() => deleteCategory(idx)}
+                  disabled={saving}
+                  className="text-[10px] text-red-400 hover:text-red-600 font-semibold px-1.5 py-0.5 rounded hover:bg-red-50 transition-colors"
+                >Del</button>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Add new category */}
+      <div className="flex gap-2">
+        <input
+          id={`new-cat-${team._id}`}
+          type="text"
+          value={newCat}
+          onChange={e => setNewCat(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCategory(); } }}
+          placeholder="New category name…"
+          className="flex-1 text-xs border border-surface-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-surface-400"
+        />
+        <button
+          id={`add-cat-${team._id}`}
+          type="button"
+          onClick={addCategory}
+          disabled={saving || !newCat.trim()}
+          className="btn-secondary text-xs px-3 py-1.5 disabled:opacity-50"
+        >+ Add</button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Team Meetings Table ──────────────────────────────────────────
+function TeamMeetingsTable({ team, onEdit }) {
+  const [showAll, setShowAll] = useState(false);
+  const DEFAULT_VISIBLE = 3;
+
+  const sortedMeetings = useMemo(() => {
+    return [...(team.meetings || [])].sort((a, b) => new Date(b.date) - new Date(a.date));
+  }, [team.meetings]);
+
+  const visibleMeetings = showAll ? sortedMeetings : sortedMeetings.slice(0, DEFAULT_VISIBLE);
+  const hiddenCount = sortedMeetings.length - DEFAULT_VISIBLE;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="overflow-x-auto rounded-lg border border-surface-200">
+        <table className="w-full text-sm">
+          <thead className="bg-surface-50">
+            <tr>
+              {['Date', 'TM', 'DM', 'ADM', 'TAC', 'Members', 'Done', 'Goal', ''].map((h) => (
+                <th key={h} className="text-left px-3 py-2 text-xs font-semibold text-surface-500 uppercase tracking-wide whitespace-nowrap">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-surface-100">
+            {visibleMeetings.map((m) => (
+              <tr key={m._id} className="hover:bg-surface-50">
+                <td className="px-3 py-2 text-xs whitespace-nowrap">
+                  <div>{m.date ? (() => { const dt = new Date(m.date); return `${String(dt.getDate()).padStart(2,'0')}-${String(dt.getMonth()+1).padStart(2,'0')}-${dt.getFullYear()}`; })() : '—'}</div>
+                  {m.time && (
+                    <div className="text-[10px] text-surface-400 font-normal mt-0.5">{m.time}</div>
+                  )}
+                </td>
+                <td className="px-3 py-2 text-xs">
+                  {m.tm}
+                  {m.tm === 'yes' && m.tmName && (
+                    <span className="block text-[10px] text-surface-400 font-normal">{m.tmName}</span>
+                  )}
+                </td>
+                <td className="px-3 py-2 text-xs">
+                  {m.dm}
+                  {m.dm === 'yes' && m.dmName && (
+                    <span className="block text-[10px] text-surface-400 font-normal">{m.dmName}</span>
+                  )}
+                </td>
+                <td className="px-3 py-2 text-xs">
+                  {m.adm}
+                  {m.adm === 'yes' && m.admName && (
+                    <span className="block text-[10px] text-surface-400 font-normal">{m.admName}</span>
+                  )}
+                </td>
+                <td className="px-3 py-2 text-xs">
+                  {m.tac === 'yes' ? `✓ ${m.tacName || ''}` : '✗'}
+                </td>
+                <td className="px-3 py-2 text-xs">
+                  <div className="font-semibold text-center">{m.members ?? '—'} / {m.totalMembers ?? '—'}</div>
+                  {m.memberNames?.length > 0 && (
+                    <span className="block text-[10px] text-surface-400 font-normal max-w-[120px] truncate" title={`Present: ${m.memberNames.filter(Boolean).join(', ')}`}>
+                      Pres: {m.memberNames.filter(Boolean).join(', ')}
+                    </span>
+                  )}
+                  {m.totalMemberNames?.length > 0 && (
+                    <span className="block text-[10px] text-surface-400 font-normal max-w-[120px] truncate" title={`All: ${m.totalMemberNames.filter(Boolean).join(', ')}`}>
+                      All: {m.totalMemberNames.filter(Boolean).join(', ')}
+                    </span>
+                  )}
+                </td>
+                <td className="px-3 py-2 text-xs text-center font-semibold">{m.sessionsDone}</td>
+                <td className="px-3 py-2 text-xs text-center">{m.totalGoal}</td>
+                <td className="px-3 py-2">
+                  <div className="flex gap-1">
+                    <button
+                      id={`edit-m-${m._id}`}
+                      onClick={() => onEdit(m)}
+                      className="btn-ghost text-xs px-2 py-0.5"
+                    >
+                      Edit
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {sortedMeetings.length > DEFAULT_VISIBLE && (
+        <div className="flex justify-center mt-2">
+          <button
+            type="button"
+            onClick={() => setShowAll(v => !v)}
+            className="flex items-center gap-1.5 text-xs font-semibold text-surface-500 hover:text-surface-800 border border-surface-200 bg-white hover:bg-surface-50 px-4 py-1.5 rounded-full transition-all"
+          >
+            {showAll ? (
+              <>▲ Show Less</>
+            ) : (
+              <>▼ Show More <span className="text-surface-400 font-normal">({hiddenCount} more)</span></>
+            )}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -457,6 +681,11 @@ export default function AdminPanel() {
     fetchTeams();
   };
 
+  // ── Category updates handler (in-place update of local teams array) ──
+  const handleCategoriesUpdated = (teamId, cats) => {
+    setTeams(prev => prev.map(t => t._id === teamId ? { ...t, customCategories: cats } : t));
+  };
+
   // ── Meeting CRUD ──
   const saveMeeting = async (form) => {
     const { team, meeting } = meetingModal;
@@ -625,7 +854,6 @@ export default function AdminPanel() {
                           }`}
                       >{p.enabled ? 'ON' : 'OFF'}</button>
                       <button id={`edit-param-${p._id}`} onClick={() => setParamModal(p)} className="btn-ghost text-xs px-2 py-1">Edit</button>
-                      <button id={`del-param-${p._id}`} onClick={() => deleteParam(p._id)} className="text-xs text-red-500 hover:text-red-700 px-2 py-1">Del</button>
                     </div>
                   </div>
                 ))}
@@ -716,88 +944,17 @@ export default function AdminPanel() {
                           {(!team.meetings || team.meetings.length === 0) ? (
                             <p className="text-sm text-surface-400 py-2">No meetings yet.</p>
                           ) : (
-                            <div className="overflow-x-auto rounded-lg border border-surface-200">
-                              <table className="w-full text-sm">
-                                <thead className="bg-surface-50">
-                                  <tr>
-                                    {['Date', 'TM', 'DM', 'ADM', 'TAC', 'Members', 'Done', 'Goal', ''].map((h) => (
-                                      <th key={h} className="text-left px-3 py-2 text-xs font-semibold text-surface-500 uppercase tracking-wide whitespace-nowrap">
-                                        {h}
-                                      </th>
-                                    ))}
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-surface-100">
-                                  {[...team.meetings]
-                                    .sort((a, b) => new Date(b.date) - new Date(a.date))
-                                    .map((m) => (
-                                      <tr key={m._id} className="hover:bg-surface-50">
-                                        <td className="px-3 py-2 text-xs whitespace-nowrap">
-                                          <div>{m.date?.slice(0, 10)}</div>
-                                          {m.time && (
-                                            <div className="text-[10px] text-surface-400 font-normal mt-0.5">{m.time}</div>
-                                          )}
-                                        </td>
-                                        <td className="px-3 py-2 text-xs">
-                                          {m.tm}
-                                          {m.tm === 'yes' && m.tmName && (
-                                            <span className="block text-[10px] text-surface-400 font-normal">{m.tmName}</span>
-                                          )}
-                                        </td>
-                                        <td className="px-3 py-2 text-xs">
-                                          {m.dm}
-                                          {m.dm === 'yes' && m.dmName && (
-                                            <span className="block text-[10px] text-surface-400 font-normal">{m.dmName}</span>
-                                          )}
-                                        </td>
-                                        <td className="px-3 py-2 text-xs">
-                                          {m.adm}
-                                          {m.adm === 'yes' && m.admName && (
-                                            <span className="block text-[10px] text-surface-400 font-normal">{m.admName}</span>
-                                          )}
-                                        </td>
-                                        <td className="px-3 py-2 text-xs">
-                                          {m.tac === 'yes' ? `✓ ${m.tacName || ''}` : '✗'}
-                                        </td>
-                                        <td className="px-3 py-2 text-xs">
-                                          <div className="font-semibold text-center">{m.members ?? '—'} / {m.totalMembers ?? '—'}</div>
-                                          {m.memberNames?.length > 0 && (
-                                            <span className="block text-[10px] text-surface-400 font-normal max-w-[120px] truncate" title={`Present: ${m.memberNames.filter(Boolean).join(', ')}`}>
-                                              Pres: {m.memberNames.filter(Boolean).join(', ')}
-                                            </span>
-                                          )}
-                                          {m.totalMemberNames?.length > 0 && (
-                                            <span className="block text-[10px] text-surface-400 font-normal max-w-[120px] truncate" title={`All: ${m.totalMemberNames.filter(Boolean).join(', ')}`}>
-                                              All: {m.totalMemberNames.filter(Boolean).join(', ')}
-                                            </span>
-                                          )}
-                                        </td>
-                                        <td className="px-3 py-2 text-xs text-center font-semibold">{m.sessionsDone}</td>
-                                        <td className="px-3 py-2 text-xs text-center">{m.totalGoal}</td>
-                                        <td className="px-3 py-2">
-                                          <div className="flex gap-1">
-                                            <button
-                                              id={`edit-m-${m._id}`}
-                                              onClick={() => setMeetingModal({ team, meeting: m })}
-                                              className="btn-ghost text-xs px-2 py-0.5"
-                                            >
-                                              Edit
-                                            </button>
-                                            <button
-                                              id={`del-m-${m._id}`}
-                                              onClick={() => deleteMeeting(team._id, m._id)}
-                                              className="text-xs text-red-600 hover:text-red-800 px-2 py-0.5"
-                                            >
-                                              Del
-                                            </button>
-                                          </div>
-                                        </td>
-                                      </tr>
-                                    ))}
-                                </tbody>
-                              </table>
-                            </div>
+                            <TeamMeetingsTable
+                              team={team}
+                              onEdit={(m) => setMeetingModal({ team, meeting: m })}
+                            />
                           )}
+
+                          {/* Custom Categories */}
+                          <TeamCategoryManager
+                            team={team}
+                            onCategoriesUpdated={handleCategoriesUpdated}
+                          />
                         </div>
                       )}
                     </div>
@@ -834,10 +991,11 @@ export default function AdminPanel() {
           onClose={() => setSelectedDetails(null)}
         />
       )}
-      {paramModal && (
+       {paramModal && (
         <ParameterConfigModal
           param={paramModal === 'add' ? null : paramModal}
           teams={teams}
+          allParams={params}
           onClose={() => setParamModal(null)}
           onSave={saveParam}
         />

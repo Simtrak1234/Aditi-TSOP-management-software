@@ -10,8 +10,14 @@ import {
 } from 'recharts';
 
 // ─── Helpers ──────────────────────────────────────────────────────
-const fmtDate = (d) =>
-    d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+const fmtDate = (d) => {
+    if (!d) return '—';
+    const dt = new Date(d);
+    const dd = String(dt.getDate()).padStart(2, '0');
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const yyyy = dt.getFullYear();
+    return `${dd}-${mm}-${yyyy}`;
+};
 
 const statusBadge = (val, label) => {
     const cfg = {
@@ -183,7 +189,7 @@ function AttendanceTrend({ meetings }) {
     if (!meetings.length) return null;
     const sorted = [...meetings].sort((a, b) => new Date(a.date) - new Date(b.date));
     const data = sorted.map((m) => ({
-        date: new Date(m.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }),
+        date: (() => { const dt = new Date(m.date); return `${String(dt.getDate()).padStart(2,'0')}-${String(dt.getMonth()+1).padStart(2,'0')}`; })(),
         'Attendance %': m.totalMembers > 0 ? Math.round((m.members / m.totalMembers) * 100) : 0,
     }));
 
