@@ -2,7 +2,9 @@ import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import api from '../api';
 import MeetingDetailsModal from '../components/MeetingDetailsModal';
-import MeetingHistory from '../components/MeetingHistory';
+import ParamDistributionChart from '../components/ParamDistributionChart';
+import RadialParameterMatrix from '../components/RadialParameterMatrix';
+import MeetingsList from '../components/MeetingsList';
 import { evaluateParam, STATUS_STYLES } from '../utils/paramEval';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -103,8 +105,8 @@ function MeetingParametersPanel({ meeting, allParams }) {
             </div>
 
             {/* Params by category */}
-            <div className="flex flex-col gap-4">
-                {Object.entries(byCategory).map(([cat, params]) => (
+            <div className="flex flex-col gap-4 max-h-80 overflow-y-auto pr-1">
+            {Object.entries(byCategory).map(([cat, params]) => (
                     <div key={cat}>
                         <p className="text-[10px] font-bold text-surface-400 uppercase tracking-wider mb-2">{cat}</p>
                         <div className="flex flex-col gap-1.5">
@@ -248,7 +250,7 @@ function LatestSnapshot({ meeting, onClick }) {
 }
 
 // ─── Main ─────────────────────────────────────────────────────────
-export default function TeamDetailPage() {
+export default function TeamDashboardPage() {
     const { teamId } = useParams();
     const navigate = useNavigate();
 
@@ -354,6 +356,14 @@ export default function TeamDetailPage() {
                         accent={avgAttendance >= 75 ? 'text-green-700' : avgAttendance >= 50 ? 'text-amber-600' : 'text-red-600'}
                     />
                 </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="md:col-span-2">
+                        <ParamDistributionChart meetings={meetings} />
+                    </div>
+                    <div className="md:col-span-1">
+                        <RadialParameterMatrix meetings={meetings} />
+                    </div>
+                </div>
 
                 {/* Latest Meeting + Attendance Trend */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -376,14 +386,9 @@ export default function TeamDetailPage() {
 
                 {/* Role Presence */}
                 <RolePresenceChart meetings={meetings} />
-
-                {/* Full Meeting History */}
+                {/* Meetings List */}
                 <div className="bg-white rounded-xl border border-surface-200 p-5 shadow-sm">
-                    <MeetingHistory
-                        meetings={team.meetings}
-                        teamName={team.name}
-                        teamId={teamId} /* 👈 Pass the hook param or team._id here */
-                    />
+                    <MeetingsList meetings={team.meetings} teamId={teamId} />
                 </div>
 
             </main>
