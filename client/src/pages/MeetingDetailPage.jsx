@@ -31,8 +31,11 @@ function ParametersPanel({ meeting, allParams }) {
     if (!allParams.length) return null;
 
     const valueMap = {};
-    (meeting?.parameters || []).forEach(({ parameterId, value }) => {
-        valueMap[String(parameterId)] = value;
+    (meeting?.parameters || []).forEach(({ parameterId, value, status }) => {
+        // support both plain values and {value, status} objects
+        valueMap[String(parameterId)] = typeof value === 'object' && value !== null
+            ? value
+            : { value, status };
     });
 
     const STATUS_ORDER = { empty: 0, red: 1, yellow: 2, green: 3 };
@@ -94,10 +97,10 @@ function ParametersPanel({ meeting, allParams }) {
                         <p className="text-[10px] font-bold text-surface-400 uppercase tracking-wider mb-2">{cat}</p>
                         <div className="flex flex-col gap-2">
                             {params.map(p => {
-                                const val = valueMap[String(p._id)];
-                                const status = evaluateParam(p, val);
+                                const valueObj = valueMap[String(p._id)];
+                                const status = evaluateParam(p, valueObj);
                                 const s = STATUS_STYLES[status];
-                                const displayVal = (val === null || val === undefined || val === '') ? null : String(val);
+                                const displayVal = valueObj?.value || null;
                                 return (
                                     <div key={p._id} className={`flex items-start gap-3 px-4 py-3 rounded-xl border ${s.bg} ${s.border}`}>
                                         <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${s.dot}`} />

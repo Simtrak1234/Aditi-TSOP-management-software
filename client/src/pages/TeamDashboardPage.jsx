@@ -5,6 +5,7 @@ import MeetingDetailsModal from '../components/MeetingDetailsModal';
 import ParamDistributionChart from '../components/ParamDistributionChart';
 import RadialParameterMatrix from '../components/RadialParameterMatrix';
 import MeetingsList from '../components/MeetingsList';
+import ParameterPerformanceSection from '../components/ParameterPerformanceSection';
 import { evaluateParam, STATUS_STYLES } from '../utils/paramEval';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -47,10 +48,12 @@ function MeetingParametersPanel({ meeting, allParams }) {
 
     // Build value map for this meeting
     const valueMap = {};
-    (meeting?.parameters || []).forEach(({ parameterId, value }) => {
-        valueMap[String(parameterId)] = value;
+    (meeting?.parameters || []).forEach(({ parameterId, value, status }) => {
+        // support both plain values and {value, status} objects
+        valueMap[String(parameterId)] = typeof value === 'object' && value !== null
+            ? value
+            : { value, status };
     });
-
     // Sort: empty → red → yellow → green
     const STATUS_ORDER = { empty: 0, red: 1, yellow: 2, green: 3 };
     const sorted = [...allParams].sort((a, b) => {
@@ -111,10 +114,10 @@ function MeetingParametersPanel({ meeting, allParams }) {
                         <p className="text-[10px] font-bold text-surface-400 uppercase tracking-wider mb-2">{cat}</p>
                         <div className="flex flex-col gap-1.5">
                             {params.map(p => {
-                                const val = valueMap[String(p._id)];
-                                const status = evaluateParam(p, val);
+                                const valueObj = valueMap[String(p._id)];
+                                const status = evaluateParam(p, valueObj);
                                 const s = STATUS_STYLES[status];
-                                const displayVal = (val === null || val === undefined || val === '') ? null : String(val);
+                                const displayVal = valueObj?.value || null;
                                 return (
                                     <div key={p._id} className={`flex items-start gap-2 px-3 py-2 rounded-lg border ${s.bg} ${s.border}`}>
                                         <div className={`w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0 ${s.dot}`} />
@@ -348,7 +351,7 @@ export default function TeamDashboardPage() {
                         value={`${completionPct}%`}
                         accent={completionPct >= 75 ? 'text-green-700' : completionPct >= 40 ? 'text-amber-600' : 'text-red-600'}
                         sub={`${totalDone} / ${totalGoal} sessions`}
-                    />
+                    /> 
                     <StatCard label="Sessions Done" value={totalDone} accent="text-green-700" />
                     <StatCard
                         label="Avg Attendance"
@@ -383,7 +386,11 @@ export default function TeamDashboardPage() {
                         <MeetingParametersPanel meeting={latest} allParams={allParams} />
                     </div>
                 )}
+                {/*ParameterPerformanceSection*/}
 
+                <div>
+                    <ParameterPerformanceSection meetings={meetings} allParams={allParams} />
+                </div>
                 {/* Role Presence */}
                 <RolePresenceChart meetings={meetings} />
                 {/* Meetings List */}
