@@ -16,9 +16,22 @@ router.get('/', async (req, res) => {
 // POST /api/parameters — create new parameter
 router.post('/', async (req, res) => {
   try {
+    const name = req.body.name?.trim();
+    if (!name) {
+      return res.status(400).json({ message: 'Name is required' });
+    }
+    const escapedName = name.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+    const existing = await Parameter.findOne({
+      name: { $regex: new RegExp('^' + escapedName + '$', 'i') }
+    });
+    if (existing) {
+      return res.status(400).json({ message: 'A parameter with this name already exists' });
+    }
+
     // Auto-assign next order number
     const last = await Parameter.findOne().sort({ order: -1 });
     req.body.order = last ? last.order + 1 : 0;
+    req.body.name = name; // ensure trimmed name is stored
     const param = await Parameter.create(req.body);
     res.status(201).json(param);
   } catch (err) {
@@ -43,6 +56,18 @@ router.put('/reorder', async (req, res) => {
 // PUT /api/parameters/:id — update parameter
 router.put('/:id', async (req, res) => {
   try {
+    const name = req.body.name?.trim();
+    if (name) {
+      const escapedName = name.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+      const existing = await Parameter.findOne({
+        _id: { $ne: req.params.id },
+        name: { $regex: new RegExp('^' + escapedName + '$', 'i') }
+      });
+      if (existing) {
+        return res.status(400).json({ message: 'A parameter with this name already exists' });
+      }
+      req.body.name = name; // ensure trimmed name is stored
+    }
     const updated = await Parameter.findByIdAndUpdate(req.params.id, req.body, {
       new: true, runValidators: true,
     });

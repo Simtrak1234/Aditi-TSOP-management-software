@@ -38,8 +38,8 @@ function StatCard({ label, value, accent }) {
     );
 }
 
-// ─── TeamAdminPage ─────────────────────────────────────────────────────
-export default function TeamAdminPage() {
+// ─── TeamPage ─────────────────────────────────────────────────────
+export default function TeamPage() {
     const { teamId } = useParams();
     const navigate = useNavigate();
 
@@ -47,7 +47,6 @@ export default function TeamAdminPage() {
     const [loading, setLoading] = useState(true);
     const [selectedDetails, setSelectedDetails] = useState(null);
     const [meetingModal, setMeetingModal] = useState(null);
-    const [showAll, setShowAll] = useState(false);
 
     const fetchTeam = async () => {
         try {
@@ -69,11 +68,6 @@ export default function TeamAdminPage() {
         } else {
             await api.post(`/api/teams/${teamId}/meetings`, form);
         }
-        fetchTeam();
-    };
-    const deleteMeeting = async (meetingId) => {
-        if (!confirm('Delete this meeting?')) return;
-        await api.delete(`/api/teams/${teamId}/meetings/${meetingId}`);
         fetchTeam();
     };
 
@@ -189,7 +183,7 @@ export default function TeamAdminPage() {
                         </div>
                     ) : (
                         <div className="flex flex-col gap-3">
-                            {(showAll ? meetings : meetings.slice(0, 4)).map((m) => (
+                            {meetings.map((m) => (
                                 <div
                                     key={m._id}
                                     onClick={() => setSelectedDetails({ meeting: m, teamName: team.name, team })}
@@ -246,40 +240,11 @@ export default function TeamAdminPage() {
                                             </div>
                                         )}
 
-                                        <div className="ml-auto flex items-center gap-2">
-                                            <button
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    setMeetingModal({ team, meeting: m });
-                                                }}
-                                                className="btn-secondary text-xs px-2.5 py-1"
-                                            >
-                                                Edit
-                                            </button>
-                                            <button
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    deleteMeeting(m._id);
-                                                }}
-                                                className="text-xs text-red-600 hover:text-red-800 border border-red-200 hover:border-red-400 px-2.5 py-1 rounded-lg transition-colors"
-                                            >
-                                                Delete
-                                            </button>
-                                            <span className="text-xs text-surface-400">View details →</span>
-                                        </div>
+                                        <span className="ml-auto text-xs text-surface-400">View details →</span>
                                     </div>
                                 </div>
                             ))}
-                            {meetings.length > 4 && (
-                                <button
-                                    onClick={() => setShowAll(v => !v)}
-                                    className="w-full mt-2 py-2 text-xs text-surface-500 hover:text-surface-800 border border-dashed border-surface-200 rounded-lg hover:border-surface-400 transition-colors"
-                                >
-                                    {showAll ? '▲ Show less' : `▼ Show ${meetings.length - 4} more meeting${meetings.length - 4 !== 1 ? 's' : ''}`}
-                                </button>
-                            )}
                         </div>
-
                     )}
                 </div>
             </main>

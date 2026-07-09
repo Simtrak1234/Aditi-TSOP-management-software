@@ -4,9 +4,10 @@ import api from '../api';
 import { enrichTeams, sortTeams } from '../utils/scoring';
 import SummaryBar from '../components/SummaryBar';
 import TeamCard from '../components/TeamCard';
+import { useConstraints } from '../context/ConstraintContext';
 
 export default function Dashboard() {
-  const constraints = {};
+  const { constraints } = useConstraints();
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);

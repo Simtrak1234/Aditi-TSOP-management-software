@@ -34,6 +34,8 @@ const teamSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     domain: { type: String, default: '', trim: true },
     meetings: [meetingSchema],
+    // Admin-managed custom parameter categories specific to this team
+    customCategories: [{ type: String, trim: true }],
   },
   { timestamps: true }
 );

@@ -44,7 +44,7 @@ function Toggle({ label, checked, onChange, description }) {
   );
 }
 
-export default function ParameterConfigModal({ param, teams = [], onClose, onSave }) {
+export default function ParameterConfigModal({ param, teams = [], allParams = [], onClose, onSave }) {
   const [form, setForm] = useState(param ? {
     name: param.name ?? '', category: param.category ?? 'General',
     enabled: param.enabled ?? true,
@@ -53,16 +53,41 @@ export default function ParameterConfigModal({ param, teams = [], onClose, onSav
   } : { ...EMPTY_FORM });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [isCustom, setIsCustom] = useState(false);
+  const [customCategory, setCustomCategory] = useState('');
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  const existingCategories = Array.from(new Set(allParams.map(p => p.category))).filter(Boolean);
+  const allCategories = Array.from(new Set([...CATEGORIES, ...existingCategories])).filter(Boolean);
+
+  const nameInput = form.name.trim().toLowerCase();
+
+  const matchingParams = allParams.filter(p => {
+    if (param && p._id === param._id) return false;
+    if (!nameInput) return false;
+
+    // keyword-based similarity matching
+    const keywords = nameInput.split(/\s+/).filter(Boolean);
+    const pNameLower = p.name.toLowerCase();
+    return keywords.every(kw => pNameLower.includes(kw));
+  });
+
+  const isExactDuplicate = allParams.some(p => {
+    if (param && p._id === param._id) return false;
+    return p.name.trim().toLowerCase() === nameInput;
+  });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.name.trim()) { setError('Name is required'); return; }
+    if (isExactDuplicate) { setError('A parameter with this name already exists'); return; }
+    if (isCustom && !customCategory.trim()) { setError('Custom category name is required'); return; }
     setSaving(true);
     try {
       const payload = {
-        ...form
+        ...form,
+        category: isCustom ? customCategory.trim() : form.category
       };
       await onSave(payload);
       onClose();
@@ -93,18 +118,103 @@ export default function ParameterConfigModal({ param, teams = [], onClose, onSav
           <div>
             <Label>Parameter Name *</Label>
             <Input value={form.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Goal sheet link" required />
+            {form.name.trim().length > 0 && (
+              <div className="mt-2.5 p-3 bg-surface-50 border border-surface-200 rounded-xl transition-all duration-300 shadow-inner">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[10px] font-bold text-surface-500 uppercase tracking-wider">
+                    Existing Parameters Check
+                  </span>
+                  {isExactDuplicate ? (
+                    <span className="text-[10px] font-semibold text-red-600 bg-red-50 border border-red-200/60 rounded px-1.5 py-0.5 animate-pulse">
+                      🚫 Duplicate Name
+                    </span>
+                  ) : matchingParams.length > 0 ? (
+                    <span className="text-[10px] font-semibold text-amber-600 bg-amber-50 border border-amber-200/60 rounded px-1.5 py-0.5">
+                      ⚠️ {matchingParams.length} Similar Found
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-semibold text-green-600 bg-green-50 border border-green-200/60 rounded px-1.5 py-0.5">
+                      ✓ Name Unique
+                    </span>
+                  )}
+                </div>
+
+                {isExactDuplicate && (
+                  <div className="text-xs text-red-600 font-semibold mb-3 flex items-start gap-1 bg-red-50/50 p-2 rounded-lg border border-red-100">
+                    <span className="mt-0.5">⚠️</span>
+                    <span>A parameter named "{form.name.trim()}" already exists. Duplicate parameters are not allowed.</span>
+                  </div>
+                )}
+
+                {matchingParams.length > 0 ? (
+                  <div className="max-h-32 overflow-y-auto divide-y divide-surface-200/60 pr-1 flex flex-col gap-1.5 mt-1.5">
+                    {matchingParams.map(p => (
+                      <div key={p._id} className="pt-1.5 first:pt-0 flex items-center justify-between text-xs hover:bg-surface-200/30 px-1 rounded transition-colors duration-150">
+                        <div className="min-w-0 flex-1">
+                          <span className="font-semibold text-surface-800 break-words">{p.name}</span>
+                          <span className="text-[9px] text-surface-400 ml-2 bg-surface-200/60 px-1.5 py-0.25 rounded font-medium">
+                            {p.category}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 ml-2 flex-shrink-0">
+                          {p.enabled ? (
+                            <span className="text-[9px] font-semibold text-green-600 bg-green-50 px-1.5 py-0.25 rounded border border-green-200/40">Active</span>
+                          ) : (
+                            <span className="text-[9px] font-semibold text-surface-500 bg-surface-100 px-1.5 py-0.25 rounded border border-surface-200/40">Inactive</span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-[11px] text-surface-500 italic mt-1 py-1">
+                    No similar parameters found. Safe to use!
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Category */}
           <div>
             <Label>Category</Label>
-            <select
-              value={form.category}
-              onChange={e => set('category', e.target.value)}
-              className="w-full border border-surface-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-surface-400"
-            >
-              {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
+            {!isCustom ? (
+              <select
+                value={form.category}
+                onChange={e => {
+                  if (e.target.value === '__CREATE_NEW__') {
+                    setIsCustom(true);
+                  } else {
+                    set('category', e.target.value);
+                  }
+                }}
+                className="w-full border border-surface-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-surface-400 bg-white"
+              >
+                {allCategories.map(c => <option key={c} value={c}>{c}</option>)}
+                <option value="__CREATE_NEW__">+ Create New Category...</option>
+              </select>
+            ) : (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={customCategory}
+                  onChange={e => setCustomCategory(e.target.value)}
+                  placeholder="Enter new category name..."
+                  className="flex-1 border border-surface-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-surface-400"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCustom(false);
+                    setCustomCategory('');
+                  }}
+                  className="px-3 py-2 text-xs font-semibold border border-surface-200 rounded-lg text-surface-500 hover:bg-surface-50"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Target Domains */}
@@ -204,7 +314,7 @@ export default function ParameterConfigModal({ param, teams = [], onClose, onSav
           <button type="button" onClick={onClose} className="flex-1 border border-surface-200 text-surface-600 rounded-xl px-4 py-2 text-sm font-semibold hover:bg-surface-50">
             Cancel
           </button>
-          <button type="button" onClick={handleSubmit} disabled={saving} className="flex-1 bg-surface-900 text-white rounded-xl px-4 py-2 text-sm font-semibold hover:bg-surface-800 disabled:opacity-50">
+          <button type="button" onClick={handleSubmit} disabled={saving || isExactDuplicate} className="flex-1 bg-surface-900 text-white rounded-xl px-4 py-2 text-sm font-semibold hover:bg-surface-800 disabled:opacity-50">
             {saving ? 'Saving…' : (param ? 'Update' : 'Add Parameter')}
           </button>
         </div>

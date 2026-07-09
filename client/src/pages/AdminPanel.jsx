@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import api from '../api';
 import MeetingDetailsModal from '../components/MeetingDetailsModal';
 import ParameterFormSection from '../components/ParameterFormSection';
@@ -426,10 +426,7 @@ export default function AdminPanel() {
   const [meetingModal, setMeetingModal] = useState(null);
   const [selectedDetails, setSelectedDetails] = useState(null);
 
-  const navigate = useNavigate();
-
-
-    const fetchTeams = async () => {
+  const fetchTeams = async () => {
     try {
       const { data } = await api.get('/api/teams');
       setTeams(data);
@@ -658,178 +655,153 @@ export default function AdminPanel() {
                 </div>
               ) : (
                 <div className="flex flex-col gap-4">
-                    {teams.map((team) => (
-                        <div
-                            key={team._id}
-                            className="border border-surface-200 rounded-xl overflow-hidden cursor-pointer hover:shadow-md transition-shadow"
-                            onClick={() => navigate(`/admin/teams/${team._id}`)}
-                        >
-                            {/* Team Row */}
-                            <div
-                                className="flex items-center justify-between px-4 py-3 bg-surface-50"
-                            >
-                                <div>
-                                    <span className="font-semibold text-surface-900">{team.name}</span>
-                                    {team.domain && (
-                                        <span className="text-xs bg-surface-100 text-surface-600 border border-surface-200 px-2 py-0.5 rounded-full ml-2">
-            {team.domain}
-          </span>
-                                    )}
-                                    <span className="text-xs bg-surface-200 text-surface-600 px-2 py-0.5 rounded-full ml-2">
-          {team.meetings?.length ?? 0} meetings
-        </span>
-                                </div>
-
-                                <div
-                                    className="flex items-center gap-2"
-                                >
-                                    <button
-                                        id={`toggle-team-${team._id}`}
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            setExpandedTeam(expandedTeam === team._id ? null : team._id);
-                                        }}
-                                        className="btn-ghost text-xs"
-                                    >
-                                        {expandedTeam === team._id ? '▲ Hide' : '▼ Meetings'}
-                                    </button>
-                                    <button
-                                        id={`edit-team-${team._id}`}
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            setTeamModal(team);
-                                        }}
-                                        className="btn-secondary text-xs"
-                                    >
-                                        Edit
-                                    </button>
-                                    <button
-                                        id={`delete-team-${team._id}`}
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            deleteTeam(team._id);
-                                        }}
-                                        className="btn-danger text-xs"
-                                    >
-                                        Delete
-                                    </button>
-                                </div>
-                            </div>
-
-                            {/* Meetings table */}
-                            {expandedTeam === team._id && (
-                                <div
-                                    className="px-4 pb-4 pt-2 border-t border-surface-100"
-                                    onClick={(e) => e.stopPropagation()}
-                                >
-                                    <div className="flex justify-between items-center mb-2">
-                                        <p className="text-xs font-semibold text-surface-600 uppercase tracking-wide">Meetings</p>
-                                        <button
-                                            id={`add-meeting-${team._id}`}
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                setMeetingModal({ team });
-                                            }}
-                                            className="btn-secondary text-xs"
-                                        >
-                                            + Add Meeting
-                                        </button>
-                                    </div>
-                                    {(!team.meetings || team.meetings.length === 0) ? (
-                                        <p className="text-sm text-surface-400 py-2">No meetings yet.</p>
-                                    ) : (
-                                        <div className="overflow-x-auto rounded-lg border border-surface-200">
-                                            <table className="w-full text-sm">
-                                                <thead className="bg-surface-50">
-                                                <tr>
-                                                    {['Date', 'TM', 'DM', 'ADM', 'TAC', 'Members', 'Done', 'Goal', ''].map((h) => (
-                                                        <th key={h} className="text-left px-3 py-2 text-xs font-semibold text-surface-500 uppercase tracking-wide whitespace-nowrap">
-                                                            {h}
-                                                        </th>
-                                                    ))}
-                                                </tr>
-                                                </thead>
-                                                <tbody className="divide-y divide-surface-100">
-                                                {[...team.meetings]
-                                                    .sort((a, b) => new Date(b.date) - new Date(a.date))
-                                                    .map((m) => (
-                                                        <tr key={m._id} className="hover:bg-surface-50">
-                                                            <td className="px-3 py-2 text-xs whitespace-nowrap">
-                                                                <div>{m.date?.slice(0, 10)}</div>
-                                                                {m.time && (
-                                                                    <div className="text-[10px] text-surface-400 font-normal mt-0.5">{m.time}</div>
-                                                                )}
-                                                            </td>
-                                                            <td className="px-3 py-2 text-xs">
-                                                                {m.tm}
-                                                                {m.tm === 'yes' && m.tmName && (
-                                                                    <span className="block text-[10px] text-surface-400 font-normal">{m.tmName}</span>
-                                                                )}
-                                                            </td>
-                                                            <td className="px-3 py-2 text-xs">
-                                                                {m.dm}
-                                                                {m.dm === 'yes' && m.dmName && (
-                                                                    <span className="block text-[10px] text-surface-400 font-normal">{m.dmName}</span>
-                                                                )}
-                                                            </td>
-                                                            <td className="px-3 py-2 text-xs">
-                                                                {m.adm}
-                                                                {m.adm === 'yes' && m.admName && (
-                                                                    <span className="block text-[10px] text-surface-400 font-normal">{m.admName}</span>
-                                                                )}
-                                                            </td>
-                                                            <td className="px-3 py-2 text-xs">
-                                                                {m.tac === 'yes' ? `✓ ${m.tacName || ''}` : '✗'}
-                                                            </td>
-                                                            <td className="px-3 py-2 text-xs">
-                                                                <div className="font-semibold text-center">{m.members ?? '—'} / {m.totalMembers ?? '—'}</div>
-                                                                {m.memberNames?.length > 0 && (
-                                                                    <span className="block text-[10px] text-surface-400 font-normal max-w-[120px] truncate" title={`Present: ${m.memberNames.filter(Boolean).join(', ')}`}>
-                            Pres: {m.memberNames.filter(Boolean).join(', ')}
+                  {teams.map((team) => (
+                    <div key={team._id} className="border border-surface-200 rounded-xl overflow-hidden">
+                      {/* Team Row */}
+                      <div className="flex items-center justify-between px-4 py-3 bg-surface-50">
+                        <div>
+                          <Link
+                            to={`/admin/teams/${team._id}`}
+                            className="font-semibold text-surface-900 hover:underline"
+                          >
+                            {team.name}
+                          </Link>
+                          {team.domain && (
+                            <span className="text-xs bg-surface-100 text-surface-600 border border-surface-200 px-2 py-0.5 rounded-full ml-2">
+                              {team.domain}
+                            </span>
+                          )}
+                          <span className="text-xs bg-surface-200 text-surface-600 px-2 py-0.5 rounded-full ml-2">
+                            {team.meetings?.length ?? 0} meetings
                           </span>
-                                                                )}
-                                                                {m.totalMemberNames?.length > 0 && (
-                                                                    <span className="block text-[10px] text-surface-400 font-normal max-w-[120px] truncate" title={`All: ${m.totalMemberNames.filter(Boolean).join(', ')}`}>
-                            All: {m.totalMemberNames.filter(Boolean).join(', ')}
-                          </span>
-                                                                )}
-                                                            </td>
-                                                            <td className="px-3 py-2 text-xs text-center font-semibold">{m.sessionsDone}</td>
-                                                            <td className="px-3 py-2 text-xs text-center">{m.totalGoal}</td>
-                                                            <td className="px-3 py-2">
-                                                                <div className="flex gap-1">
-                                                                    <button
-                                                                        id={`edit-m-${m._id}`}
-                                                                        onClick={(e) => {
-                                                                            e.stopPropagation();
-                                                                            setMeetingModal({ team, meeting: m });
-                                                                        }}
-                                                                        className="btn-ghost text-xs px-2 py-0.5"
-                                                                    >
-                                                                        Edit
-                                                                    </button>
-                                                                    <button
-                                                                        id={`del-m-${m._id}`}
-                                                                        onClick={(e) => {
-                                                                            e.stopPropagation();
-                                                                            deleteMeeting(team._id, m._id);
-                                                                        }}
-                                                                        className="text-xs text-red-600 hover:text-red-800 px-2 py-0.5"
-                                                                    >
-                                                                        Del
-                                                                    </button>
-                                                                </div>
-                                                            </td>
-                                                        </tr>
-                                                    ))}
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
                         </div>
-                    ))}
+                        <div className="flex items-center gap-2">
+                          <button
+                            id={`toggle-team-${team._id}`}
+                            onClick={() => setExpandedTeam(expandedTeam === team._id ? null : team._id)}
+                            className="btn-ghost text-xs"
+                          >
+                            {expandedTeam === team._id ? '▲ Hide' : '▼ Meetings'}
+                          </button>
+                          <button
+                            id={`edit-team-${team._id}`}
+                            onClick={() => setTeamModal(team)}
+                            className="btn-secondary text-xs"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            id={`delete-team-${team._id}`}
+                            onClick={() => deleteTeam(team._id)}
+                            className="btn-danger text-xs"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Meetings table */}
+                      {expandedTeam === team._id && (
+                        <div className="px-4 pb-4 pt-2 border-t border-surface-100">
+                          <div className="flex justify-between items-center mb-2">
+                            <p className="text-xs font-semibold text-surface-600 uppercase tracking-wide">Meetings</p>
+                            <button
+                              id={`add-meeting-${team._id}`}
+                              onClick={() => setMeetingModal({ team })}
+                              className="btn-secondary text-xs"
+                            >
+                              + Add Meeting
+                            </button>
+                          </div>
+                          {(!team.meetings || team.meetings.length === 0) ? (
+                            <p className="text-sm text-surface-400 py-2">No meetings yet.</p>
+                          ) : (
+                            <div className="overflow-x-auto rounded-lg border border-surface-200">
+                              <table className="w-full text-sm">
+                                <thead className="bg-surface-50">
+                                  <tr>
+                                    {['Date', 'TM', 'DM', 'ADM', 'TAC', 'Members', 'Done', 'Goal', ''].map((h) => (
+                                      <th key={h} className="text-left px-3 py-2 text-xs font-semibold text-surface-500 uppercase tracking-wide whitespace-nowrap">
+                                        {h}
+                                      </th>
+                                    ))}
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-surface-100">
+                                  {[...team.meetings]
+                                    .sort((a, b) => new Date(b.date) - new Date(a.date))
+                                    .map((m) => (
+                                      <tr key={m._id} className="hover:bg-surface-50">
+                                        <td className="px-3 py-2 text-xs whitespace-nowrap">
+                                          <div>{m.date?.slice(0, 10)}</div>
+                                          {m.time && (
+                                            <div className="text-[10px] text-surface-400 font-normal mt-0.5">{m.time}</div>
+                                          )}
+                                        </td>
+                                        <td className="px-3 py-2 text-xs">
+                                          {m.tm}
+                                          {m.tm === 'yes' && m.tmName && (
+                                            <span className="block text-[10px] text-surface-400 font-normal">{m.tmName}</span>
+                                          )}
+                                        </td>
+                                        <td className="px-3 py-2 text-xs">
+                                          {m.dm}
+                                          {m.dm === 'yes' && m.dmName && (
+                                            <span className="block text-[10px] text-surface-400 font-normal">{m.dmName}</span>
+                                          )}
+                                        </td>
+                                        <td className="px-3 py-2 text-xs">
+                                          {m.adm}
+                                          {m.adm === 'yes' && m.admName && (
+                                            <span className="block text-[10px] text-surface-400 font-normal">{m.admName}</span>
+                                          )}
+                                        </td>
+                                        <td className="px-3 py-2 text-xs">
+                                          {m.tac === 'yes' ? `✓ ${m.tacName || ''}` : '✗'}
+                                        </td>
+                                        <td className="px-3 py-2 text-xs">
+                                          <div className="font-semibold text-center">{m.members ?? '—'} / {m.totalMembers ?? '—'}</div>
+                                          {m.memberNames?.length > 0 && (
+                                            <span className="block text-[10px] text-surface-400 font-normal max-w-[120px] truncate" title={`Present: ${m.memberNames.filter(Boolean).join(', ')}`}>
+                                              Pres: {m.memberNames.filter(Boolean).join(', ')}
+                                            </span>
+                                          )}
+                                          {m.totalMemberNames?.length > 0 && (
+                                            <span className="block text-[10px] text-surface-400 font-normal max-w-[120px] truncate" title={`All: ${m.totalMemberNames.filter(Boolean).join(', ')}`}>
+                                              All: {m.totalMemberNames.filter(Boolean).join(', ')}
+                                            </span>
+                                          )}
+                                        </td>
+                                        <td className="px-3 py-2 text-xs text-center font-semibold">{m.sessionsDone}</td>
+                                        <td className="px-3 py-2 text-xs text-center">{m.totalGoal}</td>
+                                        <td className="px-3 py-2">
+                                          <div className="flex gap-1">
+                                            <button
+                                              id={`edit-m-${m._id}`}
+                                              onClick={() => setMeetingModal({ team, meeting: m })}
+                                              className="btn-ghost text-xs px-2 py-0.5"
+                                            >
+                                              Edit
+                                            </button>
+                                            <button
+                                              id={`del-m-${m._id}`}
+                                              onClick={() => deleteMeeting(team._id, m._id)}
+                                              className="text-xs text-red-600 hover:text-red-800 px-2 py-0.5"
+                                            >
+                                              Del
+                                            </button>
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
