@@ -29,7 +29,7 @@ function StatusPill({ value, label, name }) {
   );
 }
 
-export default function MeetingHistory({ meetings, teamName }) {
+export default function MeetingHistory({ meetings, teamName, teamId, allParams = [] }) {
   if (!meetings || meetings.length === 0) {
     return (
       <p className="text-sm text-surface-400 py-4 text-center">No meeting history available.</p>
@@ -39,16 +39,23 @@ export default function MeetingHistory({ meetings, teamName }) {
   // Sort by date ascending for chart
   const sorted = [...meetings].sort((a, b) => new Date(a.date) - new Date(b.date));
 
-  const chartData = sorted.map((m) => ({
-    date: new Date(m.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }),
-    'Sessions Done': m.sessionsDone,
-    'Total Goal': m.totalGoal,
-  }));
+    const chartData = sorted.map((m) => {
+        const valueMap = {};
+        (m.parameters || []).forEach(({ parameterId, status }) => {
+            valueMap[String(parameterId)] = status;
+        });
+        const filled = allParams.filter(p => valueMap[String(p._id)] === 'green').length;
+        return {
+            date: new Date(m.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }),
+            'Params Filled': filled,
+            'Total Params': allParams.length,
+        };
+    });
 
   return (
     <div className="mt-4">
       <h4 className="text-sm font-semibold text-surface-700 mb-3">
-        Session Progress — {teamName}
+          Parameter Progress — {teamName}
       </h4>
 
       {/* Line Chart */}
@@ -76,23 +83,8 @@ export default function MeetingHistory({ meetings, teamName }) {
               }}
             />
             <Legend wrapperStyle={{ fontSize: 12, paddingTop: '8px' }} />
-            <Line
-              type="monotone"
-              dataKey="Sessions Done"
-              stroke="#334155"
-              strokeWidth={2}
-              dot={{ r: 4, fill: '#334155' }}
-              activeDot={{ r: 5 }}
-            />
-            <Line
-              type="monotone"
-              dataKey="Total Goal"
-              stroke="#94a3b8"
-              strokeWidth={2}
-              strokeDasharray="5 5"
-              dot={{ r: 4, fill: '#94a3b8' }}
-              activeDot={{ r: 5 }}
-            />
+              <Line type="monotone" dataKey="Params Filled" stroke="#334155" strokeWidth={2} dot={{ r: 4, fill: '#334155' }} activeDot={{ r: 5 }} />
+              <Line type="monotone" dataKey="Total Params" stroke="#94a3b8" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 4, fill: '#94a3b8' }} activeDot={{ r: 5 }} />
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -102,14 +94,11 @@ export default function MeetingHistory({ meetings, teamName }) {
         <table className="w-full text-sm">
           <thead className="bg-surface-50">
             <tr>
-              {['Date', 'Members', 'TM', 'DM', 'ADM', 'Done', 'Goal'].map((h) => (
-                <th
-                  key={h}
-                  className="text-left px-3 py-2 text-xs font-semibold text-surface-500 uppercase tracking-wide whitespace-nowrap"
-                >
-                  {h}
-                </th>
-              ))}
+                {['Date', 'Members', 'Params Filled', 'Filled / Total'].map((h) => (
+                    <th key={h} className="text-left px-3 py-2 text-xs font-semibold text-surface-500 uppercase tracking-wide whitespace-nowrap">
+                        {h}
+                    </th>
+                ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-surface-100">
@@ -138,11 +127,28 @@ export default function MeetingHistory({ meetings, teamName }) {
                     </span>
                   )}
                 </td>
-                <td className="px-3 py-2"><StatusPill value={m.tm} label="TM" name={m.tmName} /></td>
-                <td className="px-3 py-2"><StatusPill value={m.dm} label="DM" name={m.dmName} /></td>
-                <td className="px-3 py-2"><StatusPill value={m.adm} label="ADM" name={m.admName} /></td>
-                <td className="px-3 py-2 font-semibold text-surface-800 text-center">{m.sessionsDone}</td>
-                <td className="px-3 py-2 text-surface-500 text-center">{m.totalGoal}</td>
+                  <td className="px-3 py-2 text-center text-xs">
+                      {(() => {
+                          const valueMap = {};
+                          (m.parameters || []).forEach(({ parameterId, status }) => {
+                              valueMap[String(parameterId)] = status;
+                          });
+                          const filled = allParams.filter(p => valueMap[String(p._id)] === 'green').length;
+                          const pct = allParams.length > 0 ? Math.round((filled / allParams.length) * 100) : 0;
+                          return (
+                              <div>
+                <span className={`font-bold ${pct >= 75 ? 'text-green-700' : pct >= 50 ? 'text-amber-600' : 'text-red-600'}`}>
+                    {filled}
+                </span>
+                                  <span className="text-surface-400"> / {allParams.length}</span>
+                                  <div className="text-[10px] text-surface-400 mt-0.5">{pct}%</div>
+                              </div>
+                          );
+                      })()}
+                  </td>
+                  <td className="px-3 py-2 text-center text-xs">
+                      <span className="text-surface-400">{allParams.length}</span>
+                  </td>
               </tr>
             ))}
           </tbody>

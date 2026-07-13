@@ -44,10 +44,22 @@ function StatusBadge({ label, value, name }) {
   );
 }
 
-export default function TeamCard({ team }) {
+export default function TeamCard({ team, allParams = [] }) {
   const [expanded, setExpanded] = useState(false);
   const { color, failedConstraints, latest } = team;
   const styles = COLOR_STYLES[color] || COLOR_STYLES.green;
+
+    const attentionParams = (() => {
+        if (!latest?.parameters || !allParams.length) return [];
+        const valueMap = {};
+        latest.parameters.forEach(({ parameterId, value, status }) => {
+            valueMap[String(parameterId)] = { value, status };
+        });
+        return allParams.filter(p => {
+            const s = valueMap[String(p._id)]?.status;
+            return !s || s === 'empty' || s === 'red';
+        });
+    })();
 
   return (
     <div
@@ -84,36 +96,24 @@ export default function TeamCard({ team }) {
           </div>
         </div>
 
-        {/* Sessions done / goal */}
-        <div className="hidden sm:flex items-center text-xs text-surface-400 flex-shrink-0">
-          <span>{latest?.sessionsDone ?? 0}/{latest?.totalGoal ?? 0} sessions</span>
-        </div>
+          {/* Attention params (replaces TM/DM/ADM badges) */}
+          {attentionParams.length > 0 ? (
+              <div className="hidden md:flex items-center gap-1 flex-shrink-0">
+                  {attentionParams.slice(0, 3).map((p) => (
+                      <span key={p._id} className="text-xs bg-red-100 text-red-700 border border-red-200 px-2 py-0.5 rounded-full font-medium whitespace-nowrap">
+                {p.name}
+            </span>
+                  ))}
+                  {attentionParams.length > 3 && (
+                      <span className="text-xs text-red-500 font-medium">+{attentionParams.length - 3}</span>
+                  )}
+              </div>
+          ) : latest && allParams.length > 0 ? (
+              <span className="hidden md:inline text-xs text-green-600 font-semibold bg-green-50 border border-green-200 px-2 py-0.5 rounded-full">
+        ✓ All params filled
+    </span>
+          ) : null}
 
-        {/* TM / DM / ADM badges */}
-        {latest && (
-          <div className="hidden md:flex items-center gap-1.5 flex-shrink-0">
-            <StatusBadge label="TM" value={latest.tm} name={latest.tmName} />
-            <StatusBadge label="DM" value={latest.dm} name={latest.dmName} />
-            <StatusBadge label="ADM" value={latest.adm} name={latest.admName} />
-          </div>
-        )}
-
-        {/* Failed constraint chips */}
-        {failedConstraints.length > 0 && (
-          <div className="hidden lg:flex items-center gap-1 flex-shrink-0">
-            {failedConstraints.slice(0, 2).map((fc) => (
-              <span
-                key={fc}
-                className="text-xs bg-red-100 text-red-700 border border-red-200 px-2 py-0.5 rounded-full font-medium whitespace-nowrap"
-              >
-                {fc}
-              </span>
-            ))}
-            {failedConstraints.length > 2 && (
-              <span className="text-xs text-red-500 font-medium">+{failedConstraints.length - 2}</span>
-            )}
-          </div>
-        )}
 
 
         {/* Chevron */}
@@ -131,14 +131,17 @@ export default function TeamCard({ team }) {
 
           {/* Mobile: show badges + progress here */}
           <div className="flex flex-wrap gap-3 mb-4">
-            {/* TM/DM/ADM (always visible on expand) */}
-            {latest && (
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <StatusBadge label="TM" value={latest.tm} name={latest.tmName} />
-                <StatusBadge label="DM" value={latest.dm} name={latest.dmName} />
-                <StatusBadge label="ADM" value={latest.adm} name={latest.admName} />
-              </div>
-            )}
+              {/* Attention params in expanded view */}
+              {attentionParams.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mb-4">
+                      <span className="text-[10px] text-surface-500 font-semibold uppercase tracking-wide w-full">Needs attention</span>
+                      {attentionParams.map((p) => (
+                          <span key={p._id} className="text-xs bg-red-100 text-red-700 border border-red-200 px-2 py-0.5 rounded-full font-medium">
+                {p.name}
+            </span>
+                      ))}
+                  </div>
+              )}
 
             {/* Members */}
             {latest && (
@@ -165,30 +168,8 @@ export default function TeamCard({ team }) {
             )}
           </div>
 
-          {/* Failed constraints — all of them */}
-          {failedConstraints.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mb-4">
-              {failedConstraints.map((fc) => (
-                <span
-                  key={fc}
-                  className="text-xs bg-red-100 text-red-700 border border-red-200 px-2 py-0.5 rounded-full font-medium"
-                >
-                  {fc}
-                </span>
-              ))}
-            </div>
-          )}
-
-          {/* Sessions summary */}
-          {latest && (
-            <div className="text-xs text-surface-500 mb-4">
-              {latest.sessionsDone} sessions done · Goal: {latest.totalGoal}
-            </div>
-          )}
-
           {/* Meeting History chart + table */}
-          <MeetingHistory meetings={team.meetings} teamName={team.name} />
-        </div>
+            <MeetingHistory meetings={team.meetings} teamName={team.name} allParams={allParams} />        </div>
       )}
     </div>
   );
