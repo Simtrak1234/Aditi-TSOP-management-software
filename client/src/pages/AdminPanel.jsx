@@ -4,8 +4,9 @@ import api from '../api';
 import MeetingDetailsModal from '../components/MeetingDetailsModal';
 import ParameterFormSection from '../components/ParameterFormSection';
 import ParameterConfigModal from '../components/ParameterConfigModal';
-
-const ADMIN_PASSWORD = 'adore2024';
+import ProfileModal from '../components/ProfileModal';
+import { useAuth, ROLE_LABELS, ROLE_COLORS } from '../context/AuthContext';
+import TeamParametersModal from '../components/TeamParametersModal';
 
 // ─── Reusable Input ───────────────────────────────────────────────
 function Field({ label, id, ...props }) {
@@ -64,56 +65,140 @@ const getFreshMeeting = () => ({
   totalGoal: '', sessionsDone: '', centerFeedbackMeetings: '',
 });
 
-// ─── Password Gate ────────────────────────────────────────────────
-function PasswordGate({ onUnlock }) {
-  const [pwd, setPwd] = useState('');
-  const [error, setError] = useState('');
+// ─── User Form Modal ──────────────────────────────────────────────
+function UserModal({ user, teams, onClose, onSave, currentUserRole }) {
+  const [username, setUsername]       = useState(user ? user.username : '');
+  const [password, setPassword]       = useState('');
+  const [role, setRole]               = useState(user ? user.role : 'team_manager');
+  const [selectedTeams, setSelectedTeams] = useState(
+    user && user.teams ? user.teams.map(t => t._id || t) : []
+  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError]   = useState('');
 
-  const submit = (e) => {
+  // Roles this editor can assign
+  const availableRoles = currentUserRole === 'superadmin'
+    ? [
+        { value: 'superadmin',   label: 'Super Admin' },
+        { value: 'admin',        label: 'Administrator' },
+        { value: 'team_manager', label: 'Team Manager' },
+      ]
+    : [
+        { value: 'admin',        label: 'Administrator' },
+        { value: 'team_manager', label: 'Team Manager' },
+      ];
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (pwd === ADMIN_PASSWORD) {
-      onUnlock();
-    } else {
-      setError('Incorrect password. Try again.');
-      setPwd('');
+    setError('');
+    if (!username.trim()) { setError('Username is required'); return; }
+    if (!user && !password) { setError('Password is required for new users'); return; }
+
+    setSaving(true);
+    try {
+      await onSave({
+        username: username.trim(),
+        password: password || undefined,
+        role,
+        teams: role === 'team_manager' ? selectedTeams : [],
+      });
+      onClose();
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Failed to save user');
+    } finally {
+      setSaving(false);
     }
   };
 
+  const toggleTeam = (teamId) => {
+    setSelectedTeams(prev =>
+      prev.includes(teamId) ? prev.filter(id => id !== teamId) : [...prev, teamId]
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-surface-50 flex items-center justify-center px-4">
-      <div className="card w-full max-w-sm p-8 text-center">
-        <div className="w-12 h-12 bg-surface-800 rounded-xl mx-auto mb-4 flex items-center justify-center">
-          <span className="text-white text-xl">🔒</span>
-        </div>
-        <h1 className="text-xl font-bold text-surface-900 mb-1">Admin Panel</h1>
-        <p className="text-sm text-surface-500 mb-6">TSoP Dashboard — Adore India</p>
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <input
-            id="admin-password"
-            type="password"
-            className="input text-center"
-            placeholder="Enter admin password"
-            value={pwd}
-            onChange={(e) => { setPwd(e.target.value); setError(''); }}
-            autoFocus
-          />
-          {error && <p className="text-xs text-red-600">{error}</p>}
-          <button type="submit" className="btn-primary py-2.5">Unlock</button>
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
+      <div className="card w-full max-w-md p-6 max-h-[90vh] flex flex-col">
+        <h2 className="text-lg font-bold text-surface-900 mb-4">
+          {user ? 'Edit User' : 'Add New User'}
+        </h2>
+        {error && <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mb-4">{error}</p>}
+        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+          <div className="flex-1 overflow-y-auto pr-1 flex flex-col gap-4 mb-4">
+            <div>
+              <label className="block text-xs font-semibold text-surface-600 mb-1">Username</label>
+              <input
+                type="text"
+                className="input"
+                value={username}
+                onChange={e => setUsername(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-surface-600 mb-1">
+                Password {user && <span className="text-surface-400 font-normal">(Leave blank to keep current)</span>}
+              </label>
+              <input
+                type="password"
+                className="input"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                required={!user}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-surface-600 mb-1">Role</label>
+              <select
+                className="input"
+                value={role}
+                onChange={e => setRole(e.target.value)}
+              >
+                {availableRoles.map(r => (
+                  <option key={r.value} value={r.value}>{r.label}</option>
+                ))}
+              </select>
+            </div>
+
+            {role === 'team_manager' && (
+              <div>
+                <label className="block text-xs font-semibold text-surface-600 mb-1">Assigned Teams</label>
+                <div className="border border-surface-200 rounded-lg max-h-40 overflow-y-auto p-2 flex flex-col gap-1 bg-white">
+                  {teams.map(t => (
+                    <label key={t._id} className="flex items-center gap-2 text-xs text-surface-700 hover:bg-surface-50 p-1.5 rounded cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={selectedTeams.includes(t._id)}
+                        onChange={() => toggleTeam(t._id)}
+                        className="rounded border-surface-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <span>{t.name}</span>
+                    </label>
+                  ))}
+                  {teams.length === 0 && (
+                    <p className="text-xs text-surface-400 italic">No teams created yet.</p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="flex gap-2 pt-2 border-t border-surface-150">
+            <button type="button" onClick={onClose} className="btn-secondary flex-1">Cancel</button>
+            <button type="submit" disabled={saving} className="btn-primary flex-1">
+              {saving ? 'Saving…' : 'Save'}
+            </button>
+          </div>
         </form>
-        <Link to="/" className="inline-block mt-4 text-xs text-surface-400 hover:text-surface-600">
-          ← Back to Dashboard
-        </Link>
       </div>
     </div>
   );
 }
 
 // ─── Team Category Manager ────────────────────────────────────────
-// Inline widget rendered inside the expanded team panel
 function TeamCategoryManager({ team, onCategoriesUpdated }) {
   const [categories, setCategories] = useState(team.customCategories || []);
   const [newCat, setNewCat] = useState('');
-  const [editIdx, setEditIdx] = useState(null); // index being edited
+  const [editIdx, setEditIdx] = useState(null);
   const [editVal, setEditVal] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -358,7 +443,6 @@ function TeamModal({ team, onClose, onSave }) {
         </h2>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Field id="team-name" label="Team Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-          {/* Domain — dropdown */}
           <div>
             <label htmlFor="team-domain" className="block text-xs font-semibold text-surface-600 mb-1">Domain</label>
             <select
@@ -386,99 +470,91 @@ function TeamModal({ team, onClose, onSave }) {
 
 // ─── Meeting Form Modal ───────────────────────────────────────────
 export function MeetingModal({ meeting, team, teamName, onClose, onSave }) {
-  // If creating a new meeting, grab the previous meeting for autofill
   const previousMeeting = !meeting && team?.meetings?.length > 0
     ? team.meetings[team.meetings.length - 1]
     : null;
 
   const [form, setForm] = useState(() => {
-    if (meeting) {
-      return {
-        ...getFreshMeeting(),
-        ...meeting,
-        memberNames: meeting.memberNames || [],
-        totalMemberNames: meeting.totalMemberNames || [],
-      };
-    }
-    // Auto-fill parameters from previous meeting if it's a new meeting
-    const fresh = getFreshMeeting();
-    if (previousMeeting) {
-      return {
-        ...fresh,
-        tm: previousMeeting.tm, tmName: previousMeeting.tmName,
-        dm: previousMeeting.dm, dmName: previousMeeting.dmName,
-        adm: previousMeeting.adm, admName: previousMeeting.admName,
-        tac: previousMeeting.tac, tacName: previousMeeting.tacName,
-        members: previousMeeting.members ?? '',
-        totalMembers: previousMeeting.totalMembers ?? '',
-        memberNames: previousMeeting.memberNames || [],
-        totalMemberNames: previousMeeting.totalMemberNames || [],
-        totalGoal: previousMeeting.totalGoal ?? '',
-        sessionsDone: previousMeeting.sessionsDone ?? '',
-        centerFeedbackMeetings: previousMeeting.centerFeedbackMeetings ?? '',
-      };
-    }
-    return fresh;
+    return {
+      date: meeting?.date || new Date().toISOString().slice(0, 10),
+      time: meeting?.time || new Date().toTimeString().slice(0, 5),
+      memberNames: meeting?.memberNames || previousMeeting?.memberNames || [],
+      totalMemberNames: meeting?.totalMemberNames || previousMeeting?.totalMemberNames || [],
+    };
   });
 
   const [saving, setSaving] = useState(false);
 
-  // paramValues: { [parameterId]: value }
   const [paramValues, setParamValues] = useState(() => {
     const map = {};
     const sourceParams = meeting?.parameters || previousMeeting?.parameters || [];
     sourceParams.forEach(({ parameterId, value, status }) => {
       map[String(parameterId)] = { value, status: status || 'empty' };
     });
+
+    // Populate core fields
+    const m = meeting || previousMeeting || {};
+    map['core-tm'] = { value: m.tmName || '', status: m.tm || 'no' };
+    map['core-dm'] = { value: m.dmName || '', status: m.dm || 'no' };
+    map['core-adm'] = { value: m.admName || '', status: m.adm || 'no' };
+    map['core-tac'] = { value: m.tacName || '', status: m.tac || 'no' };
+    map['core-members'] = { value: m.members ?? '', status: (m.members > 0) ? 'green' : 'empty' };
+    map['core-totalMembers'] = { value: m.totalMembers ?? '', status: (m.totalMembers > 0) ? 'green' : 'empty' };
+    map['core-totalGoal'] = { value: m.totalGoal ?? '', status: (m.totalGoal > 0) ? 'green' : 'empty' };
+    map['core-sessionsDone'] = { value: m.sessionsDone ?? '', status: (m.sessionsDone > 0) ? 'green' : 'empty' };
+    map['core-cfm'] = { value: m.centerFeedbackMeetings ?? '', status: (m.centerFeedbackMeetings > 0) ? 'green' : 'empty' };
     return map;
   });
+
   const handleParamChange = useCallback((id, val) => {
     setParamValues(prev => ({ ...prev, [id]: val }));
   }, []);
 
-  const f = (key) => (e) => setForm({ ...form, [key]: e.target.value });
-
-  // Present Member count/name helpers
-  const setPresentMembersCount = (count) => {
-    const n = Math.max(0, Number(count));
-    const names = [...(form.memberNames || [])];
-    while (names.length < n) names.push('');
-    setForm({ ...form, members: count, memberNames: names.slice(0, n) });
-  };
-  const setPresentMemberName = (i, val) => {
-    const names = [...(form.memberNames || [])];
-    names[i] = val;
-    setForm({ ...form, memberNames: names });
-  };
-
-  // Total Team Member count/name helpers
-  const setTotalMembersCount = (count) => {
-    const n = Math.max(0, Number(count));
-    const names = [...(form.totalMemberNames || [])];
-    while (names.length < n) names.push('');
-    setForm({ ...form, totalMembers: count, totalMemberNames: names.slice(0, n) });
-  };
-  const setTotalMemberName = (i, val) => {
-    const names = [...(form.totalMemberNames || [])];
-    names[i] = val;
-    setForm({ ...form, totalMemberNames: names });
-  };
+  const f = (key) => (e) => setForm(prev => ({ ...prev, [key]: e.target.value }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
-      // Convert paramValues map → array for MongoDB
+      const tmVal = paramValues['core-tm'] || { value: '', status: 'no' };
+      const dmVal = paramValues['core-dm'] || { value: '', status: 'no' };
+      const admVal = paramValues['core-adm'] || { value: '', status: 'no' };
+      const tacVal = paramValues['core-tac'] || { value: '', status: 'no' };
+      const membersVal = paramValues['core-members']?.value ?? '';
+      const totalMembersVal = paramValues['core-totalMembers']?.value ?? '';
+      const totalGoalVal = paramValues['core-totalGoal']?.value ?? '';
+      const sessionsDoneVal = paramValues['core-sessionsDone']?.value ?? '';
+      const cfmVal = paramValues['core-cfm']?.value ?? '';
+
+      // Custom parameters (anything that doesn't start with "core-")
       const parameters = Object.entries(paramValues)
-        .filter(([, v]) => v !== '' && v !== null && v !== undefined && v.value !== undefined && v.value !== null)
+        .filter(([parameterId, v]) => !parameterId.startsWith('core-') && v !== '' && v !== null && v !== undefined && v.value !== undefined && v.value !== null)
         .map(([parameterId, v]) => ({ parameterId, value: v.value, status: v.status || 'empty' }));
+
+      // Clean name lists length
+      const numMembers = Math.max(0, Number(membersVal));
+      const numTotalMembers = Math.max(0, Number(totalMembersVal));
+      const cleanMemberNames = (form.memberNames || []).slice(0, numMembers);
+      const cleanTotalMemberNames = (form.totalMemberNames || []).slice(0, numTotalMembers);
+
       await onSave({
-        ...form,
-        members: form.members ? Number(form.members) : 0,
-        totalMembers: form.totalMembers ? Number(form.totalMembers) : 0,
-        totalGoal: form.totalGoal ? Number(form.totalGoal) : 0,
-        sessionsDone: form.sessionsDone ? Number(form.sessionsDone) : 0,
-        centerFeedbackMeetings: form.centerFeedbackMeetings ? Number(form.centerFeedbackMeetings) : 0,
+        date: form.date,
+        time: form.time,
+        tm: tmVal.status || 'no',
+        tmName: tmVal.value || '',
+        dm: dmVal.status || 'no',
+        dmName: dmVal.value || '',
+        adm: admVal.status || 'no',
+        admName: admVal.value || '',
+        tac: tacVal.status || 'no',
+        tacName: tacVal.value || '',
+        members: numMembers,
+        totalMembers: numTotalMembers,
+        memberNames: cleanMemberNames,
+        totalMemberNames: cleanTotalMemberNames,
+        totalGoal: totalGoalVal ? Number(totalGoalVal) : 0,
+        sessionsDone: sessionsDoneVal ? Number(sessionsDoneVal) : 0,
+        centerFeedbackMeetings: cfmVal ? Number(cfmVal) : 0,
         parameters,
       });
       onClose();
@@ -489,136 +565,31 @@ export function MeetingModal({ meeting, team, teamName, onClose, onSave }) {
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4 py-6">
-      <div className="card w-full max-w-lg p-6 max-h-[90vh] flex flex-col">
+      <div className="card w-full max-w-lg p-6 max-h-[92vh] flex flex-col bg-white">
         <h2 className="text-lg font-bold text-surface-900 mb-1">
           {meeting ? 'Edit Meeting' : 'Add Meeting'}
         </h2>
         <p className="text-sm text-surface-500 mb-3">Team: <strong>{teamName}</strong></p>
         <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
-          <div className="flex-1 overflow-y-auto pr-1 flex flex-col gap-4 mb-4">
-
-            {/* Date and Time */}
-            <div className="grid grid-cols-2 gap-3">
-              <Field id="m-date" label="Date" type="date" value={form.date?.slice(0, 10) || ''} onChange={f('date')} required />
-              <Field id="m-time" label="Time" type="time" value={form.time || ''} onChange={f('time')} required />
-            </div>
-
-            {/* Attendance and Names */}
-            <div className="flex flex-col gap-3">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <SelectField id="m-tm" label="TM Status" value={form.tm} onChange={f('tm')} options={STATUS_OPTIONS} />
-                {form.tm === 'yes' && (
-                  <Field id="m-tm-name" label="TM Name" placeholder="Enter TM name" value={form.tmName} onChange={f('tmName')} />
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <SelectField id="m-dm" label="DM Status" value={form.dm} onChange={f('dm')} options={STATUS_OPTIONS} />
-                {form.dm === 'yes' && (
-                  <Field id="m-dm-name" label="DM Name" placeholder="Enter DM name" value={form.dmName} onChange={f('dmName')} />
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <SelectField id="m-adm" label="ADM Status" value={form.adm} onChange={f('adm')} options={STATUS_OPTIONS} />
-                {form.adm === 'yes' && (
-                  <Field id="m-adm-name" label="ADM Name" placeholder="Enter ADM name" value={form.admName} onChange={f('admName')} />
-                )}
-              </div>
-            </div>
-
-            {/* TAC yes/no + name */}
-            <div className="flex flex-col gap-2">
-              <SelectField id="m-tac" label="TAC Present" value={form.tac} onChange={f('tac')} options={TAC_OPTIONS} />
-              {form.tac === 'yes' && (
-                <Field id="m-tac-name" label="TAC Name" placeholder="Enter TAC name" value={form.tacName} onChange={f('tacName')} />
-              )}
-            </div>
-
-            {/* Members Present & Total Team Members */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="m-members" className="block text-xs font-semibold text-surface-600 mb-1">
-                  Members Present
-                </label>
-                <input
-                  id="m-members"
-                  type="number" min={1}
-                  value={form.members}
-                  onChange={(e) => setPresentMembersCount(e.target.value)}
-                  className="input"
-                  required
-                />
-              </div>
-              <div>
-                <label htmlFor="m-total-members" className="block text-xs font-semibold text-surface-600 mb-1">
-                  Total Team Members
-                </label>
-                <input
-                  id="m-total-members"
-                  type="number" min={1}
-                  value={form.totalMembers}
-                  onChange={(e) => setTotalMembersCount(e.target.value)}
-                  className="input"
-                  required
-                />
-              </div>
-            </div>
-
-            {/* Present Member Names */}
-            {Number(form.members) > 0 && (
-              <div className="flex flex-col gap-2 border border-green-100 bg-green-50/20 p-3 rounded-lg">
-                <p className="text-xs font-semibold text-green-700">Present Member Names</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {Array.from({ length: Number(form.members) }).map((_, i) => (
-                    <input
-                      key={i}
-                      id={`m-present-name-${i}`}
-                      type="text"
-                      placeholder={`Present Member ${i + 1}`}
-                      value={form.memberNames?.[i] || ''}
-                      onChange={(e) => setPresentMemberName(i, e.target.value)}
-                      className="input text-sm bg-white"
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Total Member Names */}
-            {Number(form.totalMembers) > 0 && (
-              <div className="flex flex-col gap-2 border border-surface-200 bg-surface-50/30 p-3 rounded-lg">
-                <p className="text-xs font-semibold text-surface-700">All Team Member Names</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {Array.from({ length: Number(form.totalMembers) }).map((_, i) => (
-                    <input
-                      key={i}
-                      id={`m-total-name-${i}`}
-                      type="text"
-                      placeholder={`Team Member ${i + 1}`}
-                      value={form.totalMemberNames?.[i] || ''}
-                      onChange={(e) => setTotalMemberName(i, e.target.value)}
-                      className="input text-sm bg-white"
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Stats row */}
-            <div className="grid grid-cols-3 gap-3">
-              <Field id="m-goal" label="Total Goal" type="number" min={0} value={form.totalGoal} onChange={f('totalGoal')} required />
-              <Field id="m-done" label="Sessions Done" type="number" min={0} value={form.sessionsDone} onChange={f('sessionsDone')} />
-              <Field id="m-cfm" label="Center Feedback Meetings" type="number" min={0} value={form.centerFeedbackMeetings} onChange={f('centerFeedbackMeetings')} />
-            </div>
-
-            {/* ── Global Parameters ── */}
-            <div className="border-t border-surface-200 pt-4">
-              <ParameterFormSection values={paramValues} onChange={handleParamChange} team={team} />
-            </div>
-
+          {/* Fixed Date & Time Fields */}
+          <div className="grid grid-cols-2 gap-3 mb-4 pb-3 border-b border-surface-250 flex-shrink-0">
+            <Field id="m-date" label="Date" type="date" value={form.date?.slice(0, 10) || ''} onChange={f('date')} required />
+            <Field id="m-time" label="Time" type="time" value={form.time || ''} onChange={f('time')} required />
           </div>
-          <div className="flex gap-2 pt-3 border-t border-surface-150">
+
+          {/* Unified Scroll View for Core + Custom Parameters */}
+          <div className="flex-1 overflow-y-auto pr-1 flex flex-col gap-4 mb-4 scrollbar-thin">
+            <ParameterFormSection
+              values={paramValues}
+              onChange={handleParamChange}
+              team={team}
+              memberNames={form.memberNames}
+              setMemberNames={(names) => setForm(prev => ({ ...prev, memberNames: names }))}
+              totalMemberNames={form.totalMemberNames}
+              setTotalMemberNames={(names) => setForm(prev => ({ ...prev, totalMemberNames: names }))}
+            />
+          </div>
+          <div className="flex gap-2 pt-3 border-t border-surface-150 flex-shrink-0">
             <button type="button" onClick={onClose} className="btn-secondary flex-1">Cancel</button>
             <button type="submit" disabled={saving} className="btn-primary flex-1">
               {saving ? 'Saving…' : 'Save'}
@@ -631,12 +602,15 @@ export function MeetingModal({ meeting, team, teamName, onClose, onSave }) {
 }
 
 // ─── Main Admin Panel ─────────────────────────────────────────────
-export default function AdminPanel() {
-  const [unlocked, setUnlocked] = useState(false);
+export default function AdminPanel({ isTeamPanel = false }) {
+  const { user: currentUser, logout } = useAuth();
+  const isPanelRestricted = isTeamPanel || currentUser?.role === 'team_manager';
+
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedTeam, setExpandedTeam] = useState(null);
-  const [activeTab, setActiveTab] = useState('teams'); // 'teams' | 'parameters'
+  const [activeTab, setActiveTab] = useState('teams'); // 'teams' | 'parameters' | 'users'
+  const [showProfileModal, setShowProfileModal] = useState(false);
 
   // Parameters state
   const [params, setParams] = useState([]);
@@ -645,10 +619,16 @@ export default function AdminPanel() {
   const [paramSearch, setParamSearch] = useState('');
   const [paramCategoryFilter, setParamCategoryFilter] = useState('All');
 
+  // Users state
+  const [users, setUsers] = useState([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [userModal, setUserModal] = useState(null); // null | 'add' | user object
+
   // Modals
   const [teamModal, setTeamModal] = useState(null);
   const [meetingModal, setMeetingModal] = useState(null);
   const [selectedDetails, setSelectedDetails] = useState(null);
+  const [paramManagerTeam, setParamManagerTeam] = useState(null);
 
   const fetchTeams = async () => {
     try {
@@ -662,8 +642,8 @@ export default function AdminPanel() {
   };
 
   useEffect(() => {
-    if (unlocked) fetchTeams();
-  }, [unlocked]);
+    fetchTeams();
+  }, []);
 
   // ── Team CRUD ──
   const saveTeam = async (form) => {
@@ -681,7 +661,6 @@ export default function AdminPanel() {
     fetchTeams();
   };
 
-  // ── Category updates handler (in-place update of local teams array) ──
   const handleCategoriesUpdated = (teamId, cats) => {
     setTeams(prev => prev.map(t => t._id === teamId ? { ...t, customCategories: cats } : t));
   };
@@ -714,8 +693,8 @@ export default function AdminPanel() {
   };
 
   useEffect(() => {
-    if (unlocked && activeTab === 'parameters') fetchParams();
-  }, [unlocked, activeTab]);
+    if (activeTab === 'parameters') fetchParams();
+  }, [activeTab]);
 
   const saveParam = async (form) => {
     if (paramModal && paramModal._id) {
@@ -737,9 +716,42 @@ export default function AdminPanel() {
     fetchParams();
   };
 
-  if (!unlocked) return <PasswordGate onUnlock={() => setUnlocked(true)} />;
+  // ── User CRUD ──
+  const fetchUsers = async () => {
+    setUsersLoading(true);
+    try {
+      const { data } = await api.get('/api/auth/users');
+      setUsers(data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUsersLoading(false);
+    }
+  };
 
-  // ── Parameters tab filtered list ──
+  useEffect(() => {
+    if (activeTab === 'users') fetchUsers();
+  }, [activeTab]);
+
+  const saveUser = async (form) => {
+    if (userModal && userModal._id) {
+      await api.put(`/api/auth/users/${userModal._id}`, form);
+    } else {
+      await api.post('/api/auth/users', form);
+    }
+    fetchUsers();
+  };
+
+  const deleteUser = async (id) => {
+    if (!confirm('Delete this user? This cannot be undone.')) return;
+    try {
+      await api.delete(`/api/auth/users/${id}`);
+      fetchUsers();
+    } catch (err) {
+      alert(err?.response?.data?.message || 'Delete failed');
+    }
+  };
+
   const categories = ['All', ...new Set(params.map(p => p.category))];
   const filteredParams = params.filter(p => {
     const matchCat = paramCategoryFilter === 'All' || p.category === paramCategoryFilter;
@@ -747,47 +759,69 @@ export default function AdminPanel() {
     return matchCat && matchSearch;
   });
 
-
-
   return (
     <div className="min-h-screen bg-surface-50">
       {/* Nav */}
       <header className="bg-white border-b border-surface-200 sticky top-0 z-30 shadow-sm">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-surface-800 rounded-lg flex items-center justify-center">
-              <span className="text-white text-xs font-bold">AI</span>
+            <div className="px-2.5 py-1 bg-surface-800 rounded-lg flex items-center justify-center">
+              <span className="text-white text-xs font-bold tracking-wider">Adore</span>
             </div>
-            <span className="font-bold text-surface-900 text-sm">Admin Panel</span>
-            <span className="text-xs bg-surface-100 text-surface-500 px-2 py-0.5 rounded-full">adore2024</span>
+            <span className="font-bold text-surface-900 text-sm">
+              {isPanelRestricted ? 'Team Panel' : 'Admin Panel'}
+            </span>
           </div>
-          <Link to="/" className="btn-secondary text-xs px-3 py-1.5">
-            ← Dashboard
-          </Link>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowProfileModal(true)}
+              className="text-xs font-semibold text-surface-600 hover:text-surface-900 px-3 py-1.5 rounded-lg hover:bg-surface-100 transition-colors"
+            >
+              Edit Profile
+            </button>
+             {!isPanelRestricted ? (
+              <Link to="/" className="btn-secondary text-xs px-3 py-1.5">
+                ← Dashboard
+              </Link>
+            ) : (
+              <button
+                onClick={logout}
+                className="text-xs font-semibold text-red-500 hover:text-red-700 px-3 py-1.5 rounded-lg hover:bg-red-50/50 transition-colors"
+              >
+                Sign Out
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-surface-900">Admin Panel</h1>
+          <h1 className="text-2xl font-bold text-surface-900">
+            {isPanelRestricted ? 'Team Operations' : 'Admin Operations'}
+          </h1>
         </div>
 
         {/* Tab bar */}
-        <div className="flex gap-1 p-1 bg-surface-100 rounded-xl w-fit">
-          {[['teams', '🏃 Teams'], ['parameters', '⚙️ Parameters']].map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => setActiveTab(key)}
-              className={`px-4 py-2 text-sm font-semibold rounded-lg transition-all ${activeTab === key ? 'bg-white text-surface-900 shadow-sm' : 'text-surface-500 hover:text-surface-700'
-                }`}
-            >{label}</button>
-          ))}
-        </div>
+        {!isPanelRestricted && (
+          <div className="flex gap-1 p-1 bg-surface-100 rounded-xl w-fit">
+            {[
+              ['teams', '🏃 Teams'],
+              ['parameters', '⚙️ Parameters'],
+              ['users', '👤 Users']
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => setActiveTab(key)}
+                className={`px-4 py-2 text-sm font-semibold rounded-lg transition-all ${activeTab === key ? 'bg-white text-surface-900 shadow-sm' : 'text-surface-500 hover:text-surface-700'}`}
+              >{label}</button>
+            ))}
+          </div>
+        )}
 
         {/* ══ PARAMETERS TAB ══ */}
         {activeTab === 'parameters' && (
           <div className="card p-6 flex flex-col gap-4">
-            {/* Header */}
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-bold text-surface-900">Global Parameters ({params.length})</h2>
@@ -796,7 +830,6 @@ export default function AdminPanel() {
               <button id="add-param-btn" onClick={() => setParamModal('add')} className="btn-primary text-sm">+ Add Parameter</button>
             </div>
 
-            {/* Filters */}
             <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
@@ -814,7 +847,6 @@ export default function AdminPanel() {
               </select>
             </div>
 
-            {/* Stats */}
             <div className="flex gap-3 flex-wrap">
               {[
                 { label: 'Total', val: params.length, cls: 'bg-surface-100 text-surface-700' },
@@ -825,11 +857,10 @@ export default function AdminPanel() {
               ))}
             </div>
 
-            {/* Parameter list */}
             {paramsLoading ? (
               <div className="flex justify-center py-8"><div className="animate-spin w-6 h-6 border-4 border-surface-200 border-t-surface-700 rounded-full" /></div>
             ) : filteredParams.length === 0 ? (
-              <p className="text-sm text-surface-400 text-center py-8">No parameters found. {params.length === 0 ? 'Run the seed script to add default parameters.' : 'Try a different filter.'}</p>
+              <p className="text-sm text-surface-400 text-center py-8">No parameters found.</p>
             ) : (
               <div className="flex flex-col gap-2">
                 {filteredParams.map(p => (
@@ -850,8 +881,7 @@ export default function AdminPanel() {
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       <button
                         onClick={() => toggleParam(p)}
-                        className={`text-xs px-2.5 py-1 rounded-lg font-semibold border transition-all ${p.enabled ? 'border-green-200 bg-green-50 text-green-700 hover:bg-green-100' : 'border-surface-200 bg-white text-surface-500 hover:bg-surface-100'
-                          }`}
+                        className={`text-xs px-2.5 py-1 rounded-lg font-semibold border transition-all ${p.enabled ? 'border-green-200 bg-green-50 text-green-700 hover:bg-green-100' : 'border-surface-200 bg-white text-surface-500 hover:bg-surface-100'}`}
                       >{p.enabled ? 'ON' : 'OFF'}</button>
                       <button id={`edit-param-${p._id}`} onClick={() => setParamModal(p)} className="btn-ghost text-xs px-2 py-1">Edit</button>
                     </div>
@@ -864,75 +894,56 @@ export default function AdminPanel() {
 
         {/* ══ TEAMS TAB ══ */}
         {activeTab === 'teams' && (
-          <>{/* Teams Section */}
-            <div className="card p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-bold text-surface-900">Teams ({teams.length})</h2>
-                <button
-                  id="add-team-btn"
-                  onClick={() => setTeamModal('add')}
-                  className="btn-primary text-sm"
-                >
-                  + Add Team
-                </button>
+          <div className="card p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-surface-900">Teams ({teams.length})</h2>
+              {!isPanelRestricted && (
+                <button id="add-team-btn" onClick={() => setTeamModal('add')} className="btn-primary text-sm">+ Add Team</button>
+              )}
+            </div>
+
+            {loading ? (
+              <div className="flex justify-center py-8">
+                <div className="animate-spin w-6 h-6 border-4 border-surface-200 border-t-surface-700 rounded-full" />
               </div>
-
-              {loading ? (
-                <div className="flex justify-center py-8">
-                  <div className="animate-spin w-6 h-6 border-4 border-surface-200 border-t-surface-700 rounded-full" />
-                </div>
-              ) : (
-                <div className="flex flex-col gap-4">
-                  {teams.map((team) => (
-                    <div key={team._id} className="border border-surface-200 rounded-xl overflow-hidden">
-                      {/* Team Row */}
-                      <div className="flex items-center justify-between px-4 py-3 bg-surface-50">
-                        <div>
-                          <Link
-                            to={`/admin/teams/${team._id}`}
-                            className="font-semibold text-surface-900 hover:underline"
-                          >
-                            {team.name}
-                          </Link>
-                          {team.domain && (
-                            <span className="text-xs bg-surface-100 text-surface-600 border border-surface-200 px-2 py-0.5 rounded-full ml-2">
-                              {team.domain}
-                            </span>
-                          )}
-                          <span className="text-xs bg-surface-200 text-surface-600 px-2 py-0.5 rounded-full ml-2">
-                            {team.meetings?.length ?? 0} meetings
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            id={`toggle-team-${team._id}`}
-                            onClick={() => setExpandedTeam(expandedTeam === team._id ? null : team._id)}
-                            className="btn-ghost text-xs"
-                          >
-                            {expandedTeam === team._id ? '▲ Hide' : '▼ Meetings'}
-                          </button>
-                          <button
-                            id={`edit-team-${team._id}`}
-                            onClick={() => setTeamModal(team)}
-                            className="btn-secondary text-xs"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            id={`delete-team-${team._id}`}
-                            onClick={() => deleteTeam(team._id)}
-                            className="btn-danger text-xs"
-                          >
-                            Delete
-                          </button>
-                        </div>
+            ) : (
+              <div className="flex flex-col gap-4">
+                {teams.map((team) => (
+                  <div key={team._id} className="border border-surface-200 rounded-xl overflow-hidden bg-white">
+                    <div className="flex items-center justify-between px-4 py-3 bg-surface-50">
+                      <div>
+                        <Link to={`/admin/teams/${team._id}`} className="font-semibold text-surface-900 hover:underline">{team.name}</Link>
+                        {team.domain && <span className="text-xs bg-surface-100 text-surface-600 border border-surface-200 px-2 py-0.5 rounded-full ml-2">{team.domain}</span>}
+                        <span className="text-xs bg-surface-200 text-surface-600 px-2 py-0.5 rounded-full ml-2">{team.meetings?.length ?? 0} meetings</span>
                       </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          id={`toggle-team-${team._id}`}
+                          onClick={() => setExpandedTeam(expandedTeam === team._id ? null : team._id)}
+                          className="btn-ghost text-xs"
+                        >{expandedTeam === team._id ? '▲ Hide' : '▼ Meetings'}</button>
+                        {!isPanelRestricted && (
+                          <>
+                            <button id={`edit-team-${team._id}`} onClick={() => setTeamModal(team)} className="btn-secondary text-xs">Edit</button>
+                            {currentUser?.role === 'superadmin' && (
+                              <button id={`delete-team-${team._id}`} onClick={() => deleteTeam(team._id)} className="btn-danger text-xs">Delete</button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
 
-                      {/* Meetings table */}
-                      {expandedTeam === team._id && (
-                        <div className="px-4 pb-4 pt-2 border-t border-surface-100">
-                          <div className="flex justify-between items-center mb-2">
-                            <p className="text-xs font-semibold text-surface-600 uppercase tracking-wide">Meetings</p>
+                    {expandedTeam === team._id && (
+                      <div className="px-4 pb-4 pt-2 border-t border-surface-100">
+                        <div className="flex justify-between items-center mb-2">
+                          <p className="text-xs font-semibold text-surface-600 uppercase tracking-wide">Meetings</p>
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => setParamManagerTeam(team)}
+                              className="btn-secondary text-xs"
+                            >
+                              ⚙ Manage Parameters
+                            </button>
                             <button
                               id={`add-meeting-${team._id}`}
                               onClick={() => setMeetingModal({ team })}
@@ -941,28 +952,75 @@ export default function AdminPanel() {
                               + Add Meeting
                             </button>
                           </div>
-                          {(!team.meetings || team.meetings.length === 0) ? (
-                            <p className="text-sm text-surface-400 py-2">No meetings yet.</p>
-                          ) : (
-                            <TeamMeetingsTable
-                              team={team}
-                              onEdit={(m) => setMeetingModal({ team, meeting: m })}
-                            />
-                          )}
-
-                          {/* Custom Categories */}
-                          <TeamCategoryManager
-                            team={team}
-                            onCategoriesUpdated={handleCategoriesUpdated}
-                          />
                         </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
+                        {(!team.meetings || team.meetings.length === 0) ? (
+                          <p className="text-sm text-surface-400 py-2">No meetings yet.</p>
+                        ) : (
+                          <TeamMeetingsTable team={team} onEdit={(m) => setMeetingModal({ team, meeting: m })} />
+                        )}
+                        {!isPanelRestricted && (
+                          <TeamCategoryManager team={team} onCategoriesUpdated={handleCategoriesUpdated} />
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ══ USERS TAB ══ */}
+        {activeTab === 'users' && (
+          <div className="card p-6 flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-surface-900">User Accounts ({users.length})</h2>
+                <p className="text-xs text-surface-500 mt-0.5">Manage administrator and team manager access</p>
+              </div>
+              <button id="add-user-btn" onClick={() => setUserModal('add')} className="btn-primary text-sm">+ Add User</button>
             </div>
-          </>
+
+            {usersLoading ? (
+              <div className="flex justify-center py-8">
+                <div className="animate-spin w-6 h-6 border-4 border-surface-200 border-t-surface-700 rounded-full" />
+              </div>
+            ) : users.length === 0 ? (
+              <p className="text-sm text-surface-400 text-center py-8">No users found.</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {users.map(u => (
+                  <div key={u._id} className="flex items-center gap-3 px-4 py-3 rounded-xl border border-surface-200 bg-white hover:bg-surface-50/30 transition-all shadow-sm">
+                    <div className={`w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center font-bold text-xs ${
+                      u.role === 'superadmin' ? 'bg-purple-100 text-purple-700'
+                      : u.role === 'admin'    ? 'bg-blue-100 text-blue-700'
+                      : 'bg-surface-100 text-surface-600'
+                    }`}>
+                      {u.username[0].toUpperCase()}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-surface-800 truncate">{u.username}</span>
+                        <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider border ${ROLE_COLORS[u.role] || 'bg-surface-100 text-surface-600 border-surface-200'}`}>
+                          {ROLE_LABELS[u.role] ?? u.role}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-surface-400 mt-0.5 truncate">
+                        {u.role === 'team_manager'
+                          ? `Teams: ${u.teams?.length > 0 ? u.teams.map(t => t.name).join(', ') : 'None assigned'}`
+                          : 'Full system access'
+                        }
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <button id={`edit-user-${u._id}`} onClick={() => setUserModal(u)} className="btn-secondary text-xs px-3 py-1">Edit</button>
+                      <button id={`delete-user-${u._id}`} onClick={() => deleteUser(u._id)} className="btn-danger text-xs px-3 py-1">Delete</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         )}
       </main>
 
@@ -991,13 +1049,36 @@ export default function AdminPanel() {
           onClose={() => setSelectedDetails(null)}
         />
       )}
-       {paramModal && (
+      {paramModal && (
         <ParameterConfigModal
           param={paramModal === 'add' ? null : paramModal}
           teams={teams}
           allParams={params}
           onClose={() => setParamModal(null)}
           onSave={saveParam}
+        />
+      )}
+      {userModal && (
+        <UserModal
+          user={userModal === 'add' ? null : userModal}
+          teams={teams}
+          currentUserRole={currentUser?.role}
+          onClose={() => setUserModal(null)}
+          onSave={saveUser}
+        />
+      )}
+      {showProfileModal && (
+        <ProfileModal onClose={() => setShowProfileModal(false)} />
+      )}
+      {paramManagerTeam && (
+        <TeamParametersModal
+          teamId={paramManagerTeam._id}
+          teamName={paramManagerTeam.name}
+          teamDomain={paramManagerTeam.domain}
+          onClose={() => {
+            setParamManagerTeam(null);
+            fetchTeams();
+          }}
         />
       )}
     </div>

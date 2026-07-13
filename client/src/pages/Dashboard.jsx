@@ -1,16 +1,29 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../api';
 import { enrichTeams, sortTeams } from '../utils/scoring';
 import SummaryBar from '../components/SummaryBar';
 import TeamCard from '../components/TeamCard';
 import { useConstraints } from '../context/ConstraintContext';
+import { useAuth, ROLE_LABELS, ROLE_COLORS } from '../context/AuthContext';
+
+import ProfileModal from '../components/ProfileModal';
 
 export default function Dashboard() {
   const { constraints } = useConstraints();
+  const { user, logout, isAdmin, isTeamManager } = useAuth();
+  const navigate = useNavigate();
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+
+  // If team manager, redirect to team panel directly
+  useEffect(() => {
+    if (user && user.role === 'team_manager') {
+      navigate('/team-panel', { replace: true });
+    }
+  }, [user, navigate]);
 
   // Fetch teams once
   useEffect(() => {
@@ -36,18 +49,55 @@ export default function Dashboard() {
       <header className="bg-white border-b border-surface-200 sticky top-0 z-30 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
+            <div className="px-2.5 py-1 bg-surface-800 rounded-lg flex items-center justify-center">
+              <span className="text-white text-xs font-bold tracking-wider">Adore</span>
+            </div>
             <span className="font-bold text-surface-900 text-sm">TSoP Dashboard</span>
-            <span className="hidden sm:inline text-surface-400 text-xs">· Adore India</span>
+            {user && (
+              <span className={`text-xs border px-2.5 py-0.5 rounded-full font-medium ${ROLE_COLORS[user.role] || 'bg-surface-100 text-surface-600 border-surface-200'}`}>
+                {user.username} · {ROLE_LABELS[user.role] ?? user.role}
+              </span>
+            )}
           </div>
-          <Link
-            to="/admin"
-            id="admin-link"
-            className="btn-secondary text-xs px-3 py-1.5"
-          >
-            ⚙ Admin Panel
-          </Link>
+          <div className="flex items-center gap-2">
+            {isAdmin ? (
+              <Link
+                to="/admin"
+                id="admin-link"
+                className="btn-secondary text-xs px-3 py-1.5"
+              >
+                ⚙ Admin Panel
+              </Link>
+            ) : isTeamManager ? (
+              <Link
+                to="/team-panel"
+                id="team-panel-link"
+                className="btn-secondary text-xs px-3 py-1.5"
+              >
+                ⚙ Team Panel
+              </Link>
+            ) : null}
+            <button
+              onClick={() => setShowProfileModal(true)}
+              id="edit-profile-btn"
+              className="text-xs font-semibold text-surface-600 hover:text-surface-900 px-3 py-1.5 rounded-lg hover:bg-surface-100 transition-colors"
+            >
+              Edit Profile
+            </button>
+            <button
+              onClick={logout}
+              id="logout-btn"
+              className="text-xs font-semibold text-red-500 hover:text-red-700 px-3 py-1.5 rounded-lg hover:bg-red-50/50 transition-colors"
+            >
+              Sign Out
+            </button>
+          </div>
         </div>
       </header>
+
+      {showProfileModal && (
+        <ProfileModal onClose={() => setShowProfileModal(false)} />
+      )}
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">

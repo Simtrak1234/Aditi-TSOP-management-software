@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import MeetingHistory from './MeetingHistory';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 const COLOR_STYLES = {
   red: {
@@ -46,8 +47,11 @@ function StatusBadge({ label, value, name }) {
 
 export default function TeamCard({ team }) {
   const [expanded, setExpanded] = useState(false);
+  const { user, isAdmin } = useAuth();
   const { color, failedConstraints, latest } = team;
   const styles = COLOR_STYLES[color] || COLOR_STYLES.green;
+
+  const hasAccess = isAdmin || (user?.teams && user.teams.some(t => (t._id || t) === team._id));
 
   return (
     <div
@@ -188,6 +192,18 @@ export default function TeamCard({ team }) {
 
           {/* Meeting History chart + table */}
           <MeetingHistory meetings={team.meetings} teamName={team.name} />
+
+          {hasAccess && (
+            <div className="mt-4 pt-3 border-t border-surface-200 flex justify-end">
+              <Link
+                to={`/admin/teams/${team._id}`}
+                id={`manage-team-${team._id}`}
+                className="btn-secondary text-xs px-3 py-1.5 flex items-center gap-1 hover:bg-surface-100"
+              >
+                ⚙ Manage Meetings & Settings
+              </Link>
+            </div>
+          )}
         </div>
       )}
     </div>

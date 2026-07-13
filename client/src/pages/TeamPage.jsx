@@ -2,7 +2,10 @@ import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import api from '../api';
 import MeetingDetailsModal from '../components/MeetingDetailsModal';
+import ProfileModal from '../components/ProfileModal';
 import { MeetingModal } from './AdminPanel';
+import { useAuth } from '../context/AuthContext';
+import TeamParametersModal from '../components/TeamParametersModal';
 
 // ─── Helpers ──────────────────────────────────────────────────────
 const fmtDate = (d) => {
@@ -44,11 +47,14 @@ const DEFAULT_VISIBLE = 3;
 export default function TeamPage() {
     const { teamId } = useParams();
     const navigate = useNavigate();
+    const { user, isAdmin } = useAuth();
 
     const [team, setTeam] = useState(null);
     const [loading, setLoading] = useState(true);
     const [selectedDetails, setSelectedDetails] = useState(null);
     const [meetingModal, setMeetingModal] = useState(null);
+    const [showProfileModal, setShowProfileModal] = useState(false);
+    const [showParamModal, setShowParamModal] = useState(false);
 
     // Show-more + date-range state
     const [showAll, setShowAll] = useState(false);
@@ -76,6 +82,16 @@ export default function TeamPage() {
             await api.post(`/api/teams/${teamId}/meetings`, form);
         }
         fetchTeam();
+    };
+
+    const deleteMeeting = async (meetingId) => {
+        if (!confirm('Delete this meeting?')) return;
+        try {
+            await api.delete(`/api/teams/${teamId}/meetings/${meetingId}`);
+            fetchTeam();
+        } catch (err) {
+            alert(err?.response?.data?.message || 'Failed to delete meeting');
+        }
     };
 
     if (loading) {
@@ -136,17 +152,35 @@ export default function TeamPage() {
             <header className="bg-white border-b border-surface-200 sticky top-0 z-30 shadow-sm">
                 <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
                     <div className="flex items-center gap-2 text-sm">
-                        <Link to="/admin" className="text-surface-400 hover:text-surface-700 transition-colors">
-                            Admin
-                        </Link>
+                        {user?.role === 'superadmin' || user?.role === 'admin' ? (
+                            <Link to="/admin" className="text-surface-400 hover:text-surface-700 transition-colors">
+                                Admin
+                            </Link>
+                        ) : user?.role === 'team_manager' ? (
+                            <Link to="/team-panel" className="text-surface-400 hover:text-surface-700 transition-colors">
+                                Team Panel
+                            </Link>
+                        ) : null}
                         <span className="text-surface-300">/</span>
                         <span className="font-semibold text-surface-900">{team.name}</span>
                     </div>
-                    <button onClick={() => navigate(-1)} className="btn-secondary text-xs px-3 py-1.5">
-                        ← Back
-                    </button>
+                    <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setShowProfileModal(true)}
+                          className="text-xs font-semibold text-surface-600 hover:text-surface-900 px-3 py-1.5 rounded-lg hover:bg-surface-100 transition-colors"
+                        >
+                          Edit Profile
+                        </button>
+                        <button onClick={() => navigate(-1)} className="btn-secondary text-xs px-3 py-1.5">
+                            ← Back
+                        </button>
+                    </div>
                 </div>
             </header>
+
+            {showProfileModal && (
+                <ProfileModal onClose={() => setShowProfileModal(false)} />
+            )}
 
             <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
 
@@ -186,12 +220,20 @@ export default function TeamPage() {
                                 ({hasDateFilter ? `${filtered.length} of ${meetings.length}` : meetings.length})
                             </span>
                         </h2>
-                        <button
-                            onClick={() => setMeetingModal({ team })}
-                            className="btn-primary text-sm"
-                        >
-                            + Add Meeting
-                        </button>
+                        <div className="flex items-center gap-2">
+                            <button
+                                onClick={() => setShowParamModal(true)}
+                                className="btn-secondary text-sm"
+                            >
+                                ⚙ Manage Parameters
+                            </button>
+                            <button
+                                onClick={() => setMeetingModal({ team })}
+                                className="btn-primary text-sm"
+                            >
+                                + Add Meeting
+                            </button>
+                        </div>
                     </div>
 
                     {/* ── Date-range filter ── */}
@@ -303,7 +345,25 @@ export default function TeamPage() {
                                             </div>
                                         )}
 
-                                        <span className="ml-auto text-xs text-surface-400">View details →</span>
+                                        <div className="ml-auto flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                                            <button
+                                                type="button"
+                                                onClick={() => setMeetingModal({ team, meeting: m })}
+                                                className="btn-ghost text-xs px-2 py-0.5 font-semibold text-blue-600 hover:text-blue-800"
+                                            >
+                                                Edit
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => deleteMeeting(m._id)}
+                                                className="btn-ghost text-xs px-2 py-0.5 font-semibold text-red-500 hover:text-red-700"
+                                            >
+                                                Delete
+                                            </button>
+                                            <span onClick={() => setSelectedDetails({ meeting: m, teamName: team.name, team })} className="text-xs text-surface-400 hover:underline cursor-pointer ml-2">
+                                                Details →
+                                            </span>
+                                        </div>
                                     </div>
                                 </div>
                             ))}
@@ -348,6 +408,18 @@ export default function TeamPage() {
                     teamName={selectedDetails.teamName}
                     team={selectedDetails.team}
                     onClose={() => setSelectedDetails(null)}
+                />
+            )}
+
+            {showParamModal && (
+                <TeamParametersModal
+                    teamId={teamId}
+                    teamName={team.name}
+                    teamDomain={team.domain}
+                    onClose={() => {
+                        setShowParamModal(false);
+                        fetchTeam();
+                    }}
                 />
             )}
         </div>

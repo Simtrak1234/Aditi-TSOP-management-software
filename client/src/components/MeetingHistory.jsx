@@ -32,7 +32,7 @@ function StatusPill({ value, label, name }) {
   );
 }
 
-export default function MeetingHistory({ meetings, teamName }) {
+export default function MeetingHistory({ meetings, teamName, onEdit, onDelete }) {
   const [showAll, setShowAll] = useState(false);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -67,6 +67,10 @@ export default function MeetingHistory({ meetings, teamName }) {
   const hiddenCount = filtered.length - DEFAULT_VISIBLE;
 
   const clearDates = () => { setDateFrom(''); setDateTo(''); setShowAll(false); };
+
+  const showActions = !!(onEdit || onDelete);
+  const headers = ['Date', 'Members', 'TM', 'DM', 'ADM', 'Done', 'Goal'];
+  if (showActions) headers.push('');
 
   return (
     <div className="mt-4">
@@ -163,7 +167,7 @@ export default function MeetingHistory({ meetings, teamName }) {
         <table className="w-full text-sm">
           <thead className="bg-surface-50">
             <tr>
-              {['Date', 'Members', 'TM', 'DM', 'ADM', 'Done', 'Goal'].map((h) => (
+              {headers.map((h) => (
                 <th
                   key={h}
                   className="text-left px-3 py-2 text-xs font-semibold text-surface-500 uppercase tracking-wide whitespace-nowrap"
@@ -176,7 +180,7 @@ export default function MeetingHistory({ meetings, teamName }) {
           <tbody className="divide-y divide-surface-100">
             {visibleRows.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-xs text-surface-400">
+                <td colSpan={showActions ? 8 : 7} className="px-3 py-6 text-center text-xs text-surface-400">
                   No meetings found in this date range.
                 </td>
               </tr>
@@ -209,6 +213,30 @@ export default function MeetingHistory({ meetings, teamName }) {
                   <td className="px-3 py-2"><StatusPill value={m.adm} label="ADM" name={m.admName} /></td>
                   <td className="px-3 py-2 font-semibold text-surface-800 text-center">{m.sessionsDone}</td>
                   <td className="px-3 py-2 text-surface-500 text-center">{m.totalGoal}</td>
+                  {showActions && (
+                    <td className="px-3 py-2">
+                      <div className="flex gap-1.5 justify-end">
+                        {onEdit && (
+                          <button
+                            type="button"
+                            onClick={() => onEdit(m)}
+                            className="btn-ghost text-xs px-2 py-0.5 font-semibold text-blue-600 hover:text-blue-800"
+                          >
+                            Edit
+                          </button>
+                        )}
+                        {onDelete && (
+                          <button
+                            type="button"
+                            onClick={() => onDelete(m._id)}
+                            className="btn-ghost text-xs px-2 py-0.5 font-semibold text-red-500 hover:text-red-700"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))
             )}
