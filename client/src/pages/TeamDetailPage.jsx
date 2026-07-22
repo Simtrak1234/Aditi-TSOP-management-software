@@ -8,6 +8,7 @@ import { MeetingModal } from './AdminPanel';
 import { useAuth } from '../context/AuthContext';
 import TeamParametersModal from '../components/TeamParametersModal';
 import { evaluateParam, STATUS_STYLES } from '../utils/paramEval';
+import { hasMeetingDraft } from '../utils/draftStorage';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
     LineChart, Line, ResponsiveContainer,
@@ -413,9 +414,14 @@ export default function TeamDetailPage() {
                             <button
                                 id="add-meeting-detail-btn"
                                 onClick={() => setMeetingModal({ team })}
-                                className="btn-primary text-sm"
+                                className="btn-primary text-sm flex items-center gap-1.5"
                             >
                                 + Add Meeting
+                                {hasMeetingDraft(team?._id) && (
+                                    <span className="bg-amber-100 text-amber-800 text-[10px] px-1.5 py-0.5 rounded font-semibold border border-amber-300">
+                                        📝 Draft
+                                    </span>
+                                )}
                             </button>
                         </div>
                     )}
@@ -448,14 +454,29 @@ export default function TeamDetailPage() {
                 </div>
 
                 {/* Latest Meeting Parameters */}
-                {latest && allParams.length > 0 && (
-                    <div>
-                        <p className="text-xs text-surface-500 font-semibold uppercase tracking-wider mb-2">
-                            Parameters — Latest Meeting ({fmtDate(latest.date)})
-                        </p>
-                        <MeetingParametersPanel meeting={latest} allParams={allParams} />
-                    </div>
-                )}
+                {latest && allParams.length > 0 && (() => {
+                    const activeParams = allParams.filter(p => {
+                        const hasVal = (latest?.parameters || []).some(({ parameterId }) => String(parameterId) === String(p._id));
+                        if (hasVal) return true;
+                        if (team?.pausedParameters && team.pausedParameters.some(id => String(id) === String(p._id))) {
+                            return false;
+                        }
+                        const isGlobal = (!p.teams || p.teams.length === 0) && (!p.domains || p.domains.length === 0);
+                        if (isGlobal) return true;
+                        if (p.teams && p.teams.some(t => String(t._id || t) === String(teamId))) return true;
+                        if (team?.domain && p.domains && p.domains.includes(team.domain)) return true;
+                        return false;
+                    });
+                    if (activeParams.length === 0) return null;
+                    return (
+                        <div>
+                            <p className="text-xs text-surface-500 font-semibold uppercase tracking-wider mb-2">
+                                Parameters — Latest Meeting ({fmtDate(latest.date)})
+                            </p>
+                            <MeetingParametersPanel meeting={latest} allParams={activeParams} />
+                        </div>
+                    );
+                })()}
 
                 {/* Role Presence */}
                 <RolePresenceChart meetings={meetings} />
@@ -476,6 +497,7 @@ export default function TeamDetailPage() {
                 <MeetingDetailsModal
                     meeting={selectedDetails.meeting}
                     teamName={selectedDetails.teamName}
+                    team={team}
                     onClose={() => setSelectedDetails(null)}
                 />
             )}

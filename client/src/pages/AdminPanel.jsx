@@ -7,6 +7,7 @@ import ParameterConfigModal from '../components/ParameterConfigModal';
 import ProfileModal from '../components/ProfileModal';
 import { useAuth, ROLE_LABELS, ROLE_COLORS } from '../context/AuthContext';
 import TeamParametersModal from '../components/TeamParametersModal';
+import { saveMeetingDraft, getMeetingDraft, clearMeetingDraft, hasMeetingDraft } from '../utils/draftStorage';
 
 // ─── Reusable Input ───────────────────────────────────────────────
 function Field({ label, id, ...props }) {
@@ -470,29 +471,27 @@ function TeamModal({ team, onClose, onSave }) {
 
 // ─── Meeting Form Modal ───────────────────────────────────────────
 export function MeetingModal({ meeting, team, teamName, onClose, onSave }) {
+  const teamId = team?._id || team?.id || '';
+  const meetingId = meeting?._id || 'new';
+
   const previousMeeting = !meeting && team?.meetings?.length > 0
     ? team.meetings[team.meetings.length - 1]
     : null;
 
-  const [form, setForm] = useState(() => {
-    return {
-      date: meeting?.date || new Date().toISOString().slice(0, 10),
-      time: meeting?.time || new Date().toTimeString().slice(0, 5),
-      memberNames: meeting?.memberNames || previousMeeting?.memberNames || [],
-      totalMemberNames: meeting?.totalMemberNames || previousMeeting?.totalMemberNames || [],
-    };
-  });
+  const defaultInitialForm = useMemo(() => ({
+    date: meeting?.date ? meeting.date.slice(0, 10) : new Date().toISOString().slice(0, 10),
+    time: meeting?.time || new Date().toTimeString().slice(0, 5),
+    memberNames: meeting?.memberNames || previousMeeting?.memberNames || [],
+    totalMemberNames: meeting?.totalMemberNames || previousMeeting?.totalMemberNames || [],
+  }), [meeting, previousMeeting]);
 
-  const [saving, setSaving] = useState(false);
-
-  const [paramValues, setParamValues] = useState(() => {
+  const defaultInitialParams = useMemo(() => {
     const map = {};
     const sourceParams = meeting?.parameters || previousMeeting?.parameters || [];
     sourceParams.forEach(({ parameterId, value, status }) => {
       map[String(parameterId)] = { value, status: status || 'empty' };
     });
 
-    // Populate core fields
     const m = meeting || previousMeeting || {};
     map['core-tm'] = { value: m.tmName || '', status: m.tm || 'no' };
     map['core-dm'] = { value: m.dmName || '', status: m.dm || 'no' };
@@ -504,13 +503,38 @@ export function MeetingModal({ meeting, team, teamName, onClose, onSave }) {
     map['core-sessionsDone'] = { value: m.sessionsDone ?? '', status: (m.sessionsDone > 0) ? 'green' : 'empty' };
     map['core-cfm'] = { value: m.centerFeedbackMeetings ?? '', status: (m.centerFeedbackMeetings > 0) ? 'green' : 'empty' };
     return map;
-  });
+  }, [meeting, previousMeeting]);
+
+  const existingDraft = useMemo(() => getMeetingDraft(teamId, meetingId), [teamId, meetingId]);
+
+  const [form, setForm] = useState(() => existingDraft?.form || defaultInitialForm);
+  const [paramValues, setParamValues] = useState(() => existingDraft?.paramValues || defaultInitialParams);
+  const [isRestoredDraft, setIsRestoredDraft] = useState(!!existingDraft);
+  const [draftSavedAt] = useState(() => existingDraft?.savedAt ? new Date(existingDraft.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null);
+  const [saving, setSaving] = useState(false);
+  const [autoSaveStatus, setAutoSaveStatus] = useState(existingDraft ? 'Draft restored' : '');
+
+  useEffect(() => {
+    saveMeetingDraft(teamId, meetingId, form, paramValues);
+    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    setAutoSaveStatus(`Auto-saved at ${now}`);
+  }, [form, paramValues, teamId, meetingId]);
 
   const handleParamChange = useCallback((id, val) => {
     setParamValues(prev => ({ ...prev, [id]: val }));
   }, []);
 
   const f = (key) => (e) => setForm(prev => ({ ...prev, [key]: e.target.value }));
+
+  const handleDiscardDraft = () => {
+    if (confirm('Are you sure you want to discard this draft? All unsaved meeting entry inputs will be reset.')) {
+      clearMeetingDraft(teamId, meetingId);
+      setForm(defaultInitialForm);
+      setParamValues(defaultInitialParams);
+      setIsRestoredDraft(false);
+      setAutoSaveStatus('Draft discarded');
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -526,12 +550,10 @@ export function MeetingModal({ meeting, team, teamName, onClose, onSave }) {
       const sessionsDoneVal = paramValues['core-sessionsDone']?.value ?? '';
       const cfmVal = paramValues['core-cfm']?.value ?? '';
 
-      // Custom parameters (anything that doesn't start with "core-")
       const parameters = Object.entries(paramValues)
         .filter(([parameterId, v]) => !parameterId.startsWith('core-') && v !== '' && v !== null && v !== undefined && v.value !== undefined && v.value !== null)
         .map(([parameterId, v]) => ({ parameterId, value: v.value, status: v.status || 'empty' }));
 
-      // Clean name lists length
       const numMembers = Math.max(0, Number(membersVal));
       const numTotalMembers = Math.max(0, Number(totalMembersVal));
       const cleanMemberNames = (form.memberNames || []).slice(0, numMembers);
@@ -557,6 +579,7 @@ export function MeetingModal({ meeting, team, teamName, onClose, onSave }) {
         centerFeedbackMeetings: cfmVal ? Number(cfmVal) : 0,
         parameters,
       });
+      clearMeetingDraft(teamId, meetingId);
       onClose();
     } finally {
       setSaving(false);
@@ -565,11 +588,33 @@ export function MeetingModal({ meeting, team, teamName, onClose, onSave }) {
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4 py-6">
-      <div className="card w-full max-w-lg p-6 max-h-[92vh] flex flex-col bg-white">
-        <h2 className="text-lg font-bold text-surface-900 mb-1">
-          {meeting ? 'Edit Meeting' : 'Add Meeting'}
-        </h2>
-        <p className="text-sm text-surface-500 mb-3">Team: <strong>{teamName}</strong></p>
+      <div className="card w-full max-w-lg p-6 max-h-[92vh] flex flex-col bg-white shadow-xl">
+        <div className="flex items-center justify-between mb-1">
+          <h2 className="text-lg font-bold text-surface-900">
+            {meeting ? 'Edit Meeting' : 'Add Meeting'}
+          </h2>
+          <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full font-medium shadow-xs">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>{autoSaveStatus || 'Auto-saved'}</span>
+          </div>
+        </div>
+        <p className="text-sm text-surface-500 mb-2">Team: <strong>{teamName}</strong></p>
+
+        {isRestoredDraft && (
+          <div className="mb-3 p-2.5 bg-amber-50 border border-amber-200 rounded-lg flex items-center justify-between text-xs text-amber-800">
+            <div className="flex items-center gap-1.5">
+              <span>📝 <strong>Restored Unsaved Draft</strong>{draftSavedAt ? ` (saved at ${draftSavedAt})` : ''}</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleDiscardDraft}
+              className="text-amber-700 hover:text-amber-900 font-bold underline text-[11px] ml-2 shrink-0"
+            >
+              Discard Draft
+            </button>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
           {/* Fixed Date & Time Fields */}
           <div className="grid grid-cols-2 gap-3 mb-4 pb-3 border-b border-surface-250 flex-shrink-0">
@@ -589,11 +634,20 @@ export function MeetingModal({ meeting, team, teamName, onClose, onSave }) {
               setTotalMemberNames={(names) => setForm(prev => ({ ...prev, totalMemberNames: names }))}
             />
           </div>
-          <div className="flex gap-2 pt-3 border-t border-surface-150 flex-shrink-0">
-            <button type="button" onClick={onClose} className="btn-secondary flex-1">Cancel</button>
-            <button type="submit" disabled={saving} className="btn-primary flex-1">
-              {saving ? 'Saving…' : 'Save'}
-            </button>
+          <div className="flex items-center justify-between gap-2 pt-3 border-t border-surface-150 flex-shrink-0">
+            <div>
+              {isRestoredDraft && (
+                <button type="button" onClick={handleDiscardDraft} className="text-xs text-red-600 hover:text-red-800 font-semibold">
+                  Discard Draft
+                </button>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
+              <button type="submit" disabled={saving} className="btn-primary">
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
           </div>
         </form>
       </div>
@@ -947,9 +1001,14 @@ export default function AdminPanel({ isTeamPanel = false }) {
                             <button
                               id={`add-meeting-${team._id}`}
                               onClick={() => setMeetingModal({ team })}
-                              className="btn-secondary text-xs"
+                              className="btn-secondary text-xs flex items-center gap-1"
                             >
                               + Add Meeting
+                              {hasMeetingDraft(team._id) && (
+                                <span className="bg-amber-100 text-amber-800 text-[10px] px-1.5 py-0.5 rounded font-semibold border border-amber-300">
+                                  📝 Draft
+                                </span>
+                              )}
                             </button>
                           </div>
                         </div>

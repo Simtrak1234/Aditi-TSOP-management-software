@@ -4,25 +4,30 @@ import ParameterConfigModal from './ParameterConfigModal';
 
 export default function TeamParametersModal({ teamId, teamName, teamDomain, onClose }) {
   const [params, setParams] = useState([]);
+  const [team, setTeam] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeParamModal, setActiveParamModal] = useState(null); // null | 'add' | param object
 
-  const fetchParams = async () => {
+  const fetchParamsAndTeam = async () => {
     setLoading(true);
     try {
-      const { data } = await api.get('/api/parameters');
-      setParams(data);
+      const [{ data: paramsData }, { data: teamData }] = await Promise.all([
+        api.get('/api/parameters'),
+        api.get(`/api/teams/${teamId}`)
+      ]);
+      setParams(paramsData);
+      setTeam(teamData);
     } catch (err) {
       console.error(err);
-      setError(err?.response?.data?.message || 'Failed to load parameters');
+      setError(err?.response?.data?.message || 'Failed to load team parameters');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchParams();
+    fetchParamsAndTeam();
   }, [teamId]);
 
   // Filter params applicable to this team
@@ -37,7 +42,7 @@ export default function TeamParametersModal({ teamId, teamName, teamDomain, onCl
     if (!confirm('Are you sure you want to delete this parameter?')) return;
     try {
       await api.delete(`/api/parameters/${paramId}`);
-      fetchParams();
+      fetchParamsAndTeam();
     } catch (err) {
       alert(err?.response?.data?.message || 'Failed to delete parameter');
     }
@@ -46,9 +51,26 @@ export default function TeamParametersModal({ teamId, teamName, teamDomain, onCl
   const handleToggleEnabled = async (param) => {
     try {
       await api.put(`/api/parameters/${param._id}`, { enabled: !param.enabled });
-      fetchParams();
+      fetchParamsAndTeam();
     } catch (err) {
       alert(err?.response?.data?.message || 'Failed to toggle parameter status');
+    }
+  };
+
+  const handleTogglePaused = async (paramId) => {
+    if (!team) return;
+    try {
+      const paused = team.pausedParameters || [];
+      let nextPaused;
+      if (paused.some(id => String(id) === String(paramId))) {
+        nextPaused = paused.filter(id => String(id) !== String(paramId));
+      } else {
+        nextPaused = [...paused, paramId];
+      }
+      await api.put(`/api/teams/${teamId}`, { pausedParameters: nextPaused });
+      fetchParamsAndTeam();
+    } catch (err) {
+      alert(err?.response?.data?.message || 'Failed to toggle parameter pause status');
     }
   };
 
@@ -59,7 +81,7 @@ export default function TeamParametersModal({ teamId, teamName, teamDomain, onCl
       } else {
         await api.post('/api/parameters', form);
       }
-      fetchParams();
+      fetchParamsAndTeam();
       setActiveParamModal(null);
     } catch (err) {
       throw err;
@@ -131,18 +153,31 @@ export default function TeamParametersModal({ teamId, teamName, teamDomain, onCl
 
                     <div className="flex items-center gap-3 flex-shrink-0">
                       {/* Active toggle */}
-                      <label className="flex items-center gap-1.5 cursor-pointer">
-                        <span className="text-[10px] text-surface-500 font-medium">
-                          {p.enabled ? 'Active' : 'Inactive'}
-                        </span>
-                        <input
-                          type="checkbox"
-                          checked={p.enabled}
-                          disabled={!isTeamSpecific}
-                          onChange={() => handleToggleEnabled(p)}
-                          className="rounded border-surface-300 text-blue-600 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                        />
-                      </label>
+                      {isTeamSpecific ? (
+                        <label className="flex items-center gap-1.5 cursor-pointer">
+                          <span className="text-[10px] text-surface-500 font-medium">
+                            {p.enabled ? 'Active' : 'Inactive'}
+                          </span>
+                          <input
+                            type="checkbox"
+                            checked={p.enabled}
+                            onChange={() => handleToggleEnabled(p)}
+                            className="rounded border-surface-300 text-blue-600 focus:ring-blue-500"
+                          />
+                        </label>
+                      ) : (
+                        <label className="flex items-center gap-1.5 cursor-pointer">
+                          <span className="text-[10px] text-surface-500 font-medium">
+                            {team && team.pausedParameters && team.pausedParameters.some(id => String(id) === String(p._id)) ? 'Paused' : 'Active'}
+                          </span>
+                          <input
+                            type="checkbox"
+                            checked={!team || !team.pausedParameters || !team.pausedParameters.some(id => String(id) === String(p._id))}
+                            onChange={() => handleTogglePaused(p._id)}
+                            className="rounded border-surface-300 text-blue-600 focus:ring-blue-500"
+                          />
+                        </label>
+                      )}
 
                       {isTeamSpecific ? (
                         <div className="flex gap-1">

@@ -264,6 +264,9 @@ export default function ParameterFormSection({
 
   const activeParams = useMemo(() => {
     const dbParams = params.filter(p => {
+      if (team && team.pausedParameters && team.pausedParameters.some(id => String(id) === String(p._id))) {
+        return false;
+      }
       const isGlobal = (!p.teams || p.teams.length === 0) && (!p.domains || p.domains.length === 0);
       if (isGlobal) return true;
       if (team && p.teams && p.teams.includes(team._id)) return true;

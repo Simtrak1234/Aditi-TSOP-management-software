@@ -6,6 +6,7 @@ import ProfileModal from '../components/ProfileModal';
 import { MeetingModal } from './AdminPanel';
 import { useAuth } from '../context/AuthContext';
 import TeamParametersModal from '../components/TeamParametersModal';
+import { hasMeetingDraft } from '../utils/draftStorage';
 
 // ─── Helpers ──────────────────────────────────────────────────────
 const fmtDate = (d) => {
@@ -229,9 +230,14 @@ export default function TeamPage() {
                             </button>
                             <button
                                 onClick={() => setMeetingModal({ team })}
-                                className="btn-primary text-sm"
+                                className="btn-primary text-sm flex items-center gap-1.5"
                             >
                                 + Add Meeting
+                                {hasMeetingDraft(team?._id) && (
+                                    <span className="bg-amber-100 text-amber-800 text-[10px] px-1.5 py-0.5 rounded font-semibold border border-amber-300">
+                                        📝 Draft
+                                    </span>
+                                )}
                             </button>
                         </div>
                     </div>

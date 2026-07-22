@@ -51,6 +51,9 @@ export default function MeetingDetailsModal({ meeting, teamName, team, onClose }
   const activeParams = allParams.filter(p => {
     if (paramValueMap[String(p._id)]) return true;
     if (!team) return true;
+    if (team.pausedParameters && team.pausedParameters.some(id => String(id) === String(p._id))) {
+      return false;
+    }
     const isGlobal = (!p.teams || p.teams.length === 0) && (!p.domains || p.domains.length === 0);
     if (isGlobal) return true;
     if (p.teams && p.teams.includes(team._id)) return true;
