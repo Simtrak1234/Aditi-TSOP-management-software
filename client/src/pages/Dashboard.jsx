@@ -52,7 +52,7 @@ export default function Dashboard() {
             <div className="px-2.5 py-1 bg-surface-800 rounded-lg flex items-center justify-center shrink-0">
               <span className="text-white text-xs font-bold tracking-wider">Adore</span>
             </div>
-            <span className="font-bold text-surface-900 text-sm shrink-0">TSoP Dashboard</span>
+            <span className="font-bold text-surface-900 text-sm shrink-0">TeamTrak Dashboard</span>
             {user && (
               <span className={`text-xs border px-2.5 py-0.5 rounded-full font-medium shrink-0 ${ROLE_COLORS[user.role] || 'bg-surface-100 text-surface-600 border-surface-200'}`}>
                 {user.username} · {ROLE_LABELS[user.role] ?? user.role}

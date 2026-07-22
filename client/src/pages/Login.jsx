@@ -51,7 +51,7 @@ export default function Login() {
           <div className="px-6 py-2.5 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-2xl mx-auto mb-4 inline-flex items-center justify-center shadow-lg transform hover:scale-105 transition-transform duration-300">
             <span className="text-white text-2xl font-extrabold tracking-wider">Adore</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Welcome to TSoP Portal</h1>
+          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Welcome to TeamTrak Portal</h1>
           <p className="text-sm text-slate-500 mt-1">Adore India Team Operations</p>
         </div>
 
