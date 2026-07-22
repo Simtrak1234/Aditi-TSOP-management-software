@@ -348,28 +348,28 @@ function TeamMeetingsTable({ team, onEdit }) {
                     <div className="text-[10px] text-surface-400 font-normal mt-0.5">{m.time}</div>
                   )}
                 </td>
-                <td className="px-3 py-2 text-xs">
+                <td className="px-3 py-2 text-xs whitespace-nowrap">
                   {m.tm}
                   {m.tm === 'yes' && m.tmName && (
                     <span className="block text-[10px] text-surface-400 font-normal">{m.tmName}</span>
                   )}
                 </td>
-                <td className="px-3 py-2 text-xs">
+                <td className="px-3 py-2 text-xs whitespace-nowrap">
                   {m.dm}
                   {m.dm === 'yes' && m.dmName && (
                     <span className="block text-[10px] text-surface-400 font-normal">{m.dmName}</span>
                   )}
                 </td>
-                <td className="px-3 py-2 text-xs">
+                <td className="px-3 py-2 text-xs whitespace-nowrap">
                   {m.adm}
                   {m.adm === 'yes' && m.admName && (
                     <span className="block text-[10px] text-surface-400 font-normal">{m.admName}</span>
                   )}
                 </td>
-                <td className="px-3 py-2 text-xs">
+                <td className="px-3 py-2 text-xs whitespace-nowrap">
                   {m.tac === 'yes' ? `✓ ${m.tacName || ''}` : '✗'}
                 </td>
-                <td className="px-3 py-2 text-xs">
+                <td className="px-3 py-2 text-xs whitespace-nowrap">
                   <div className="font-semibold text-center">{m.members ?? '—'} / {m.totalMembers ?? '—'}</div>
                   {m.memberNames?.length > 0 && (
                     <span className="block text-[10px] text-surface-400 font-normal max-w-[120px] truncate" title={`Present: ${m.memberNames.filter(Boolean).join(', ')}`}>
@@ -382,9 +382,9 @@ function TeamMeetingsTable({ team, onEdit }) {
                     </span>
                   )}
                 </td>
-                <td className="px-3 py-2 text-xs text-center font-semibold">{m.sessionsDone}</td>
-                <td className="px-3 py-2 text-xs text-center">{m.totalGoal}</td>
-                <td className="px-3 py-2">
+                <td className="px-3 py-2 text-xs text-center font-semibold whitespace-nowrap">{m.sessionsDone}</td>
+                <td className="px-3 py-2 text-xs text-center whitespace-nowrap">{m.totalGoal}</td>
+                <td className="px-3 py-2 whitespace-nowrap">
                   <div className="flex gap-1">
                     <button
                       id={`edit-m-${m._id}`}
@@ -818,16 +818,16 @@ export default function AdminPanel({ isTeamPanel = false }) {
     <div className="min-h-screen bg-surface-50">
       {/* Nav */}
       <header className="bg-white border-b border-surface-200 sticky top-0 z-30 shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="px-2.5 py-1 bg-surface-800 rounded-lg flex items-center justify-center">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 min-h-[3.5rem] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="px-2.5 py-1 bg-surface-800 rounded-lg flex items-center justify-center shrink-0">
               <span className="text-white text-xs font-bold tracking-wider">Adore</span>
             </div>
-            <span className="font-bold text-surface-900 text-sm">
+            <span className="font-bold text-surface-900 text-sm shrink-0">
               {isPanelRestricted ? 'Team Panel' : 'Admin Panel'}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
             <button
               onClick={() => setShowProfileModal(true)}
               className="text-xs font-semibold text-surface-600 hover:text-surface-900 px-3 py-1.5 rounded-lg hover:bg-surface-100 transition-colors"
@@ -877,12 +877,12 @@ export default function AdminPanel({ isTeamPanel = false }) {
         {/* ══ PARAMETERS TAB ══ */}
         {activeTab === 'parameters' && (
           <div className="card p-6 flex flex-col gap-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-surface-900">Global Parameters ({params.length})</h2>
                 <p className="text-xs text-surface-500 mt-0.5">Configure parameters that appear in every meeting form</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
                 <button
                   onClick={() => exportParametersConfigCSV(params, 'Global_Parameters')}
                   className="btn-secondary text-sm flex items-center gap-1"
@@ -928,21 +928,23 @@ export default function AdminPanel({ isTeamPanel = false }) {
             ) : (
               <div className="flex flex-col gap-2">
                 {filteredParams.map(p => (
-                  <div key={p._id} className={`flex items-center gap-3 px-4 py-3 rounded-xl border transition-all ${p.enabled ? 'bg-white border-surface-200' : 'bg-surface-50 border-surface-150 opacity-60'}`}>
-                    <div className={`w-2 h-2 rounded-full flex-shrink-0 ${p.enabled ? 'bg-green-500' : 'bg-surface-300'}`} />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-surface-800 truncate">{p.name}</span>
-                        {p.required && <span className="text-[10px] text-red-600 font-bold">*</span>}
-                        {p.domains?.length > 0 && <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-blue-100 text-blue-700">D: {p.domains.join(', ')}</span>}
-                        {p.teams?.length > 0 && <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-purple-100 text-purple-700">T: {p.teams.length}</span>}
-                      </div>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-[10px] text-surface-400">{p.category}</span>
-                        {p.hint && <span className="text-[10px] text-surface-400 italic truncate max-w-[200px]">— {p.hint}</span>}
+                  <div key={p._id} className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl border transition-all ${p.enabled ? 'bg-white border-surface-200' : 'bg-surface-50 border-surface-150 opacity-60'}`}>
+                    <div className="flex items-start sm:items-center gap-3 flex-1 min-w-0">
+                      <div className={`w-2 h-2 rounded-full flex-shrink-0 mt-1.5 sm:mt-0 ${p.enabled ? 'bg-green-500' : 'bg-surface-300'}`} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-semibold text-surface-800 truncate">{p.name}</span>
+                          {p.required && <span className="text-[10px] text-red-600 font-bold">*</span>}
+                          {p.domains?.length > 0 && <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-blue-100 text-blue-700">D: {p.domains.join(', ')}</span>}
+                          {p.teams?.length > 0 && <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-purple-100 text-purple-700">T: {p.teams.length}</span>}
+                        </div>
+                        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                          <span className="text-[10px] text-surface-400 font-medium">{p.category}</span>
+                          {p.hint && <span className="text-[10px] text-surface-400 italic truncate max-w-[240px]">— {p.hint}</span>}
+                        </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
                       <button
                         onClick={() => toggleParam(p)}
                         className={`text-xs px-2.5 py-1 rounded-lg font-semibold border transition-all ${p.enabled ? 'border-green-200 bg-green-50 text-green-700 hover:bg-green-100' : 'border-surface-200 bg-white text-surface-500 hover:bg-surface-100'}`}
@@ -974,13 +976,13 @@ export default function AdminPanel({ isTeamPanel = false }) {
               <div className="flex flex-col gap-4">
                 {teams.map((team) => (
                   <div key={team._id} className="border border-surface-200 rounded-xl overflow-hidden bg-white">
-                    <div className="flex items-center justify-between px-4 py-3 bg-surface-50">
-                      <div>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 bg-surface-50">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <Link to={`/admin/teams/${team._id}`} className="font-semibold text-surface-900 hover:underline">{team.name}</Link>
-                        {team.domain && <span className="text-xs bg-surface-100 text-surface-600 border border-surface-200 px-2 py-0.5 rounded-full ml-2">{team.domain}</span>}
-                        <span className="text-xs bg-surface-200 text-surface-600 px-2 py-0.5 rounded-full ml-2">{team.meetings?.length ?? 0} meetings</span>
+                        {team.domain && <span className="text-xs bg-surface-100 text-surface-600 border border-surface-200 px-2 py-0.5 rounded-full">{team.domain}</span>}
+                        <span className="text-xs bg-surface-200 text-surface-600 px-2 py-0.5 rounded-full">{team.meetings?.length ?? 0} meetings</span>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap shrink-0">
                         <button
                           id={`toggle-team-${team._id}`}
                           onClick={() => setExpandedTeam(expandedTeam === team._id ? null : team._id)}
@@ -998,10 +1000,10 @@ export default function AdminPanel({ isTeamPanel = false }) {
                     </div>
 
                     {expandedTeam === team._id && (
-                      <div className="px-4 pb-4 pt-2 border-t border-surface-100">
-                        <div className="flex justify-between items-center mb-2">
+                      <div className="px-4 pb-4 pt-3 border-t border-surface-100">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
                           <p className="text-xs font-semibold text-surface-600 uppercase tracking-wide">Meetings</p>
-                          <div className="flex gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <button
                               onClick={() => exportTeamMeetingDataCSV({ teamName: team.name, meetings: team.meetings || [], allParameters: params })}
                               className="btn-secondary text-xs flex items-center gap-1"
@@ -1049,12 +1051,12 @@ export default function AdminPanel({ isTeamPanel = false }) {
         {/* ══ USERS TAB ══ */}
         {activeTab === 'users' && (
           <div className="card p-6 flex flex-col gap-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-surface-900">User Accounts ({users.length})</h2>
                 <p className="text-xs text-surface-500 mt-0.5">Manage administrator and team manager access</p>
               </div>
-              <button id="add-user-btn" onClick={() => setUserModal('add')} className="btn-primary text-sm">+ Add User</button>
+              <button id="add-user-btn" onClick={() => setUserModal('add')} className="btn-primary text-sm shrink-0 self-start sm:self-center">+ Add User</button>
             </div>
 
             {usersLoading ? (
@@ -1066,29 +1068,31 @@ export default function AdminPanel({ isTeamPanel = false }) {
             ) : (
               <div className="flex flex-col gap-2">
                 {users.map(u => (
-                  <div key={u._id} className="flex items-center gap-3 px-4 py-3 rounded-xl border border-surface-200 bg-white hover:bg-surface-50/30 transition-all shadow-sm">
-                    <div className={`w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center font-bold text-xs ${
-                      u.role === 'superadmin' ? 'bg-purple-100 text-purple-700'
-                      : u.role === 'admin'    ? 'bg-blue-100 text-blue-700'
-                      : 'bg-surface-100 text-surface-600'
-                    }`}>
-                      {u.username[0].toUpperCase()}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-surface-800 truncate">{u.username}</span>
-                        <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider border ${ROLE_COLORS[u.role] || 'bg-surface-100 text-surface-600 border-surface-200'}`}>
-                          {ROLE_LABELS[u.role] ?? u.role}
-                        </span>
+                  <div key={u._id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl border border-surface-200 bg-white hover:bg-surface-50/30 transition-all shadow-sm">
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                      <div className={`w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center font-bold text-xs ${
+                        u.role === 'superadmin' ? 'bg-purple-100 text-purple-700'
+                        : u.role === 'admin'    ? 'bg-blue-100 text-blue-700'
+                        : 'bg-surface-100 text-surface-600'
+                      }`}>
+                        {u.username[0].toUpperCase()}
                       </div>
-                      <div className="text-[10px] text-surface-400 mt-0.5 truncate">
-                        {u.role === 'team_manager'
-                          ? `Teams: ${u.teams?.length > 0 ? u.teams.map(t => t.name).join(', ') : 'None assigned'}`
-                          : 'Full system access'
-                        }
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-semibold text-surface-800 truncate">{u.username}</span>
+                          <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider border ${ROLE_COLORS[u.role] || 'bg-surface-100 text-surface-600 border-surface-200'}`}>
+                            {ROLE_LABELS[u.role] ?? u.role}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-surface-400 mt-0.5 truncate">
+                          {u.role === 'team_manager'
+                            ? `Teams: ${u.teams?.length > 0 ? u.teams.map(t => t.name).join(', ') : 'None assigned'}`
+                            : 'Full system access'
+                          }
+                        </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
                       <button id={`edit-user-${u._id}`} onClick={() => setUserModal(u)} className="btn-secondary text-xs px-3 py-1">Edit</button>
                       <button id={`delete-user-${u._id}`} onClick={() => deleteUser(u._id)} className="btn-danger text-xs px-3 py-1">Delete</button>
                     </div>

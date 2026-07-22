@@ -47,19 +47,19 @@ export default function Dashboard() {
     <div className="min-h-screen bg-surface-50">
       {/* Top Nav */}
       <header className="bg-white border-b border-surface-200 sticky top-0 z-30 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="px-2.5 py-1 bg-surface-800 rounded-lg flex items-center justify-center">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 min-h-[3.5rem] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <div className="px-2.5 py-1 bg-surface-800 rounded-lg flex items-center justify-center shrink-0">
               <span className="text-white text-xs font-bold tracking-wider">Adore</span>
             </div>
-            <span className="font-bold text-surface-900 text-sm">TSoP Dashboard</span>
+            <span className="font-bold text-surface-900 text-sm shrink-0">TSoP Dashboard</span>
             {user && (
-              <span className={`text-xs border px-2.5 py-0.5 rounded-full font-medium ${ROLE_COLORS[user.role] || 'bg-surface-100 text-surface-600 border-surface-200'}`}>
+              <span className={`text-xs border px-2.5 py-0.5 rounded-full font-medium shrink-0 ${ROLE_COLORS[user.role] || 'bg-surface-100 text-surface-600 border-surface-200'}`}>
                 {user.username} · {ROLE_LABELS[user.role] ?? user.role}
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
             {isAdmin ? (
               <Link
                 to="/admin"

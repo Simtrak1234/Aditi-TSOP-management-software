@@ -358,8 +358,8 @@ export default function TeamDetailPage() {
         <div className="min-h-screen bg-surface-50">
             {/* Nav */}
             <header className="bg-white border-b border-surface-200 sticky top-0 z-30 shadow-sm">
-                <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm">
+                <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 min-h-[3.5rem] flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-sm flex-wrap">
                         {user?.role === 'superadmin' || user?.role === 'admin' ? (
                             <Link to="/admin" className="text-surface-400 hover:text-surface-700 transition-colors">Admin</Link>
                         ) : user?.role === 'team_manager' ? (
@@ -368,7 +368,7 @@ export default function TeamDetailPage() {
                         <span className="text-surface-300">/</span>
                         <span className="font-semibold text-surface-900">{team.name}</span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap shrink-0">
                         <button
                           onClick={() => setShowProfileModal(true)}
                           className="text-xs font-semibold text-surface-600 hover:text-surface-900 px-3 py-1.5 rounded-lg hover:bg-surface-100 transition-colors"
@@ -387,7 +387,7 @@ export default function TeamDetailPage() {
             <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
 
                 {/* Team Header */}
-                <div className="bg-white rounded-xl border border-surface-200 p-5 shadow-sm flex items-center justify-between gap-4">
+                <div className="bg-white rounded-xl border border-surface-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-4">
                         <div className="w-14 h-14 rounded-xl bg-blue-100 flex items-center justify-center shrink-0">
                             <span className="text-blue-700 text-2xl font-bold">{team.name?.[0]?.toUpperCase() || 'T'}</span>
@@ -405,7 +405,7 @@ export default function TeamDetailPage() {
                         </div>
                     </div>
                     {canEdit && (
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
                             <button
                                 onClick={() => exportTeamMeetingDataCSV({ teamName: team?.name || 'Team', meetings: team?.meetings || [], allParameters: allParams || [] })}
                                 className="btn-secondary text-sm flex items-center gap-1"

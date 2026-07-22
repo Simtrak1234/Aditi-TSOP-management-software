@@ -157,8 +157,8 @@ export default function TeamPage() {
         <div className="min-h-screen bg-surface-50">
             {/* Nav */}
             <header className="bg-white border-b border-surface-200 sticky top-0 z-30 shadow-sm">
-                <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm">
+                <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 min-h-[3.5rem] flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-sm flex-wrap">
                         {user?.role === 'superadmin' || user?.role === 'admin' ? (
                             <Link to="/admin" className="text-surface-400 hover:text-surface-700 transition-colors">
                                 Admin
@@ -171,7 +171,7 @@ export default function TeamPage() {
                         <span className="text-surface-300">/</span>
                         <span className="font-semibold text-surface-900">{team.name}</span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap shrink-0">
                         <button
                           onClick={() => setShowProfileModal(true)}
                           className="text-xs font-semibold text-surface-600 hover:text-surface-900 px-3 py-1.5 rounded-lg hover:bg-surface-100 transition-colors"
@@ -220,14 +220,14 @@ export default function TeamPage() {
 
                 {/* Meetings */}
                 <div className="card p-5">
-                    <div className="flex items-center justify-between mb-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                         <h2 className="text-base font-bold text-surface-900">
                             Previous Meetings{' '}
                             <span className="text-surface-400 font-normal text-sm">
                                 ({hasDateFilter ? `${filtered.length} of ${meetings.length}` : meetings.length})
                             </span>
                         </h2>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
                             <button
                                 onClick={() => exportTeamMeetingDataCSV({ teamName: team?.name || 'Team', meetings: team?.meetings || [], allParameters: allParams || [] })}
                                 className="btn-secondary text-sm flex items-center gap-1"
