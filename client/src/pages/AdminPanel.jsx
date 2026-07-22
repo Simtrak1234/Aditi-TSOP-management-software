@@ -8,6 +8,7 @@ import ProfileModal from '../components/ProfileModal';
 import { useAuth, ROLE_LABELS, ROLE_COLORS } from '../context/AuthContext';
 import TeamParametersModal from '../components/TeamParametersModal';
 import { saveMeetingDraft, getMeetingDraft, clearMeetingDraft, hasMeetingDraft } from '../utils/draftStorage';
+import { exportTeamMeetingDataCSV, exportParametersConfigCSV } from '../utils/csvExporter';
 
 // ─── Reusable Input ───────────────────────────────────────────────
 function Field({ label, id, ...props }) {
@@ -881,7 +882,16 @@ export default function AdminPanel({ isTeamPanel = false }) {
                 <h2 className="text-lg font-bold text-surface-900">Global Parameters ({params.length})</h2>
                 <p className="text-xs text-surface-500 mt-0.5">Configure parameters that appear in every meeting form</p>
               </div>
-              <button id="add-param-btn" onClick={() => setParamModal('add')} className="btn-primary text-sm">+ Add Parameter</button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => exportParametersConfigCSV(params, 'Global_Parameters')}
+                  className="btn-secondary text-sm flex items-center gap-1"
+                  title="Export Parameter Config CSV"
+                >
+                  📥 Export CSV
+                </button>
+                <button id="add-param-btn" onClick={() => setParamModal('add')} className="btn-primary text-sm">+ Add Parameter</button>
+              </div>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-2">
@@ -992,6 +1002,13 @@ export default function AdminPanel({ isTeamPanel = false }) {
                         <div className="flex justify-between items-center mb-2">
                           <p className="text-xs font-semibold text-surface-600 uppercase tracking-wide">Meetings</p>
                           <div className="flex gap-2">
+                            <button
+                              onClick={() => exportTeamMeetingDataCSV({ teamName: team.name, meetings: team.meetings || [], allParameters: params })}
+                              className="btn-secondary text-xs flex items-center gap-1"
+                              title="Export Parameter Data CSV for reporting"
+                            >
+                              📥 Export CSV
+                            </button>
                             <button
                               onClick={() => setParamManagerTeam(team)}
                               className="btn-secondary text-xs"

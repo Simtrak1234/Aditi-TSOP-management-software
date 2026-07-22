@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import TeamParametersModal from '../components/TeamParametersModal';
 import { evaluateParam, STATUS_STYLES } from '../utils/paramEval';
 import { hasMeetingDraft } from '../utils/draftStorage';
+import { exportTeamMeetingDataCSV } from '../utils/csvExporter';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
     LineChart, Line, ResponsiveContainer,
@@ -405,6 +406,13 @@ export default function TeamDetailPage() {
                     </div>
                     {canEdit && (
                         <div className="flex items-center gap-2 shrink-0">
+                            <button
+                                onClick={() => exportTeamMeetingDataCSV({ teamName: team?.name || 'Team', meetings: team?.meetings || [], allParameters: allParams || [] })}
+                                className="btn-secondary text-sm flex items-center gap-1"
+                                title="Export Parameter Data CSV for reporting"
+                            >
+                                📥 Export CSV
+                            </button>
                             <button
                                 onClick={() => setShowParamModal(true)}
                                 className="btn-secondary text-sm"

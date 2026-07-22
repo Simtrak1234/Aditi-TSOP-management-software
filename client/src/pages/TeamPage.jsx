@@ -7,6 +7,7 @@ import { MeetingModal } from './AdminPanel';
 import { useAuth } from '../context/AuthContext';
 import TeamParametersModal from '../components/TeamParametersModal';
 import { hasMeetingDraft } from '../utils/draftStorage';
+import { exportTeamMeetingDataCSV } from '../utils/csvExporter';
 
 // ─── Helpers ──────────────────────────────────────────────────────
 const fmtDate = (d) => {
@@ -51,6 +52,7 @@ export default function TeamPage() {
     const { user, isAdmin } = useAuth();
 
     const [team, setTeam] = useState(null);
+    const [allParams, setAllParams] = useState([]);
     const [loading, setLoading] = useState(true);
     const [selectedDetails, setSelectedDetails] = useState(null);
     const [meetingModal, setMeetingModal] = useState(null);
@@ -64,8 +66,12 @@ export default function TeamPage() {
 
     const fetchTeam = async () => {
         try {
-            const { data } = await api.get(`/api/teams/${teamId}`);
-            setTeam(data);
+            const [teamRes, paramsRes] = await Promise.all([
+                api.get(`/api/teams/${teamId}`),
+                api.get('/api/parameters?enabled=true').catch(() => ({ data: [] }))
+            ]);
+            setTeam(teamRes.data);
+            setAllParams(paramsRes.data || []);
         } catch (err) {
             console.error(err);
         } finally {
@@ -222,6 +228,13 @@ export default function TeamPage() {
                             </span>
                         </h2>
                         <div className="flex items-center gap-2">
+                            <button
+                                onClick={() => exportTeamMeetingDataCSV({ teamName: team?.name || 'Team', meetings: team?.meetings || [], allParameters: allParams || [] })}
+                                className="btn-secondary text-sm flex items-center gap-1"
+                                title="Export Parameter Data CSV for reporting"
+                            >
+                                📥 Export CSV
+                            </button>
                             <button
                                 onClick={() => setShowParamModal(true)}
                                 className="btn-secondary text-sm"

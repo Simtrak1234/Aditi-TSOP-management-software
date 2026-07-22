@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../api';
 import ParameterConfigModal from './ParameterConfigModal';
+import { exportParametersConfigCSV } from '../utils/csvExporter';
 
 export default function TeamParametersModal({ teamId, teamName, teamDomain, onClose }) {
   const [params, setParams] = useState([]);
@@ -106,12 +107,21 @@ export default function TeamParametersModal({ teamId, teamName, teamDomain, onCl
 
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-surface-500">Applicable Parameters</span>
-            <button
-              onClick={() => setActiveParamModal('add')}
-              className="btn-primary text-xs py-1 px-3"
-            >
-              + Add Team Parameter
-            </button>
+            <div className="flex gap-2">
+              <button
+                onClick={() => exportParametersConfigCSV(teamParams, `${teamName}_Parameters`)}
+                className="btn-secondary text-xs py-1 px-3 flex items-center gap-1"
+                title="Export Parameter Config CSV"
+              >
+                📥 Export CSV
+              </button>
+              <button
+                onClick={() => setActiveParamModal('add')}
+                className="btn-primary text-xs py-1 px-3"
+              >
+                + Add Team Parameter
+              </button>
+            </div>
           </div>
 
           {loading ? (
