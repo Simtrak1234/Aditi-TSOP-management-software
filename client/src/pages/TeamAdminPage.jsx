@@ -2,7 +2,12 @@ import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import api from '../api';
 import MeetingDetailsModal from '../components/MeetingDetailsModal';
+import ProfileModal from '../components/ProfileModal';
 import { MeetingModal } from './AdminPanel';
+import { useAuth } from '../context/AuthContext';
+import TeamParametersModal from '../components/TeamParametersModal';
+import { hasMeetingDraft } from '../utils/draftStorage';
+import { exportTeamMeetingDataCSV } from '../utils/csvExporter';
 
 // ─── Helpers ──────────────────────────────────────────────────────
 const fmtDate = (d) =>
@@ -42,16 +47,24 @@ function StatCard({ label, value, accent }) {
 export default function TeamPage() {
     const { teamId } = useParams();
     const navigate = useNavigate();
+    const { user, isAdmin } = useAuth();
 
     const [team, setTeam] = useState(null);
+    const [allParams, setAllParams] = useState([]);
     const [loading, setLoading] = useState(true);
     const [selectedDetails, setSelectedDetails] = useState(null);
     const [meetingModal, setMeetingModal] = useState(null);
+    const [showProfileModal, setShowProfileModal] = useState(false);
+    const [showParamModal, setShowParamModal] = useState(false);
 
     const fetchTeam = async () => {
         try {
-            const { data } = await api.get(`/api/teams/${teamId}`);
-            setTeam(data);
+            const [teamRes, paramsRes] = await Promise.all([
+                api.get(`/api/teams/${teamId}`),
+                api.get('/api/parameters?enabled=true').catch(() => ({ data: [] }))
+            ]);
+            setTeam(teamRes.data);
+            setAllParams(paramsRes.data || []);
         } catch (err) {
             console.error(err);
         } finally {
@@ -69,6 +82,16 @@ export default function TeamPage() {
             await api.post(`/api/teams/${teamId}/meetings`, form);
         }
         fetchTeam();
+    };
+
+    const deleteMeeting = async (meetingId) => {
+        if (!confirm('Delete this meeting?')) return;
+        try {
+            await api.delete(`/api/teams/${teamId}/meetings/${meetingId}`);
+            fetchTeam();
+        } catch (err) {
+            alert(err?.response?.data?.message || 'Failed to delete meeting');
+        }
     };
 
     if (loading) {
@@ -114,19 +137,37 @@ export default function TeamPage() {
         <div className="min-h-screen bg-surface-50">
             {/* Nav */}
             <header className="bg-white border-b border-surface-200 sticky top-0 z-30 shadow-sm">
-                <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm">
-                        <Link to="/admin" className="text-surface-400 hover:text-surface-700 transition-colors">
-                            Admin
-                        </Link>
+                <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 min-h-[3.5rem] flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-sm flex-wrap">
+                        {user?.role === 'superadmin' || user?.role === 'admin' ? (
+                            <Link to="/admin" className="text-surface-400 hover:text-surface-700 transition-colors">
+                                Admin
+                            </Link>
+                        ) : user?.role === 'team_manager' ? (
+                            <Link to="/team-panel" className="text-surface-400 hover:text-surface-700 transition-colors">
+                                Team Panel
+                            </Link>
+                        ) : null}
                         <span className="text-surface-300">/</span>
                         <span className="font-semibold text-surface-900">{team.name}</span>
                     </div>
-                    <button onClick={() => navigate(-1)} className="btn-secondary text-xs px-3 py-1.5">
-                        ← Back
-                    </button>
+                    <div className="flex items-center gap-2 flex-wrap shrink-0">
+                        <button
+                          onClick={() => setShowProfileModal(true)}
+                          className="text-xs font-semibold text-surface-600 hover:text-surface-900 px-3 py-1.5 rounded-lg hover:bg-surface-100 transition-colors"
+                        >
+                          Edit Profile
+                        </button>
+                        <button onClick={() => navigate(-1)} className="btn-secondary text-xs px-3 py-1.5">
+                            ← Back
+                        </button>
+                    </div>
                 </div>
             </header>
+
+            {showProfileModal && (
+                <ProfileModal onClose={() => setShowProfileModal(false)} />
+            )}
 
             <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
 
@@ -159,16 +200,36 @@ export default function TeamPage() {
 
                 {/* Meetings */}
                 <div className="card p-5">
-                    <div className="flex items-center justify-between mb-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                         <h2 className="text-base font-bold text-surface-900">
                             Meetings <span className="text-surface-400 font-normal text-sm">({meetings.length})</span>
                         </h2>
-                        <button
-                            onClick={() => setMeetingModal({ team })}
-                            className="btn-primary text-sm"
-                        >
-                            + Add Meeting
-                        </button>
+                        <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
+                            <button
+                                onClick={() => exportTeamMeetingDataCSV({ teamName: team?.name || 'Team', meetings: team?.meetings || [], allParameters: allParams || [] })}
+                                className="btn-secondary text-sm flex items-center gap-1"
+                                title="Export Parameter Data CSV for reporting"
+                            >
+                                📥 Export CSV
+                            </button>
+                            <button
+                                onClick={() => setShowParamModal(true)}
+                                className="btn-secondary text-sm"
+                            >
+                                ⚙ Manage Parameters
+                            </button>
+                            <button
+                                onClick={() => setMeetingModal({ team })}
+                                className="btn-primary text-sm flex items-center gap-1.5"
+                            >
+                                + Add Meeting
+                                {hasMeetingDraft(team?._id) && (
+                                    <span className="bg-amber-100 text-amber-800 text-[10px] px-1.5 py-0.5 rounded font-semibold border border-amber-300">
+                                        📝 Draft
+                                    </span>
+                                )}
+                            </button>
+                        </div>
                     </div>
 
                     {meetings.length === 0 ? (
@@ -240,7 +301,25 @@ export default function TeamPage() {
                                             </div>
                                         )}
 
-                                        <span className="ml-auto text-xs text-surface-400">View details →</span>
+                                        <div className="ml-auto flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                                            <button
+                                                type="button"
+                                                onClick={() => setMeetingModal({ team, meeting: m })}
+                                                className="btn-ghost text-xs px-2 py-0.5 font-semibold text-blue-600 hover:text-blue-800"
+                                            >
+                                                Edit
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => deleteMeeting(m._id)}
+                                                className="btn-ghost text-xs px-2 py-0.5 font-semibold text-red-500 hover:text-red-700"
+                                            >
+                                                Delete
+                                            </button>
+                                            <span onClick={() => setSelectedDetails({ meeting: m, teamName: team.name, team })} className="text-xs text-surface-400 hover:underline cursor-pointer ml-2">
+                                                Details →
+                                            </span>
+                                        </div>
                                     </div>
                                 </div>
                             ))}
@@ -267,6 +346,18 @@ export default function TeamPage() {
                     teamName={selectedDetails.teamName}
                     team={selectedDetails.team}
                     onClose={() => setSelectedDetails(null)}
+                />
+            )}
+
+            {showParamModal && (
+                <TeamParametersModal
+                    teamId={teamId}
+                    teamName={team.name}
+                    teamDomain={team.domain}
+                    onClose={() => {
+                        setShowParamModal(false);
+                        fetchTeam();
+                    }}
                 />
             )}
         </div>

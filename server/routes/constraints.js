@@ -1,13 +1,15 @@
 const express = require('express');
 const router = express.Router();
 const Constraints = require('../models/Constraints');
+const { authenticate, authorize } = require('../middleware/auth');
+
+const ELEVATED_ROLES = ['superadmin', 'admin'];
 
 // GET /api/constraints
-router.get('/', async (req, res) => {
+router.get('/', authenticate, async (req, res) => {
   try {
     let constraints = await Constraints.findOne({ singleton: true });
     if (!constraints) {
-      // Create default if none exists
       constraints = await Constraints.create({ singleton: true });
     }
     res.json(constraints);
@@ -16,8 +18,8 @@ router.get('/', async (req, res) => {
   }
 });
 
-// PUT /api/constraints
-router.put('/', async (req, res) => {
+// PUT /api/constraints (elevated roles only)
+router.put('/', authenticate, authorize(ELEVATED_ROLES), async (req, res) => {
   try {
     const updated = await Constraints.findOneAndUpdate(
       { singleton: true },
@@ -31,3 +33,4 @@ router.put('/', async (req, res) => {
 });
 
 module.exports = router;
+

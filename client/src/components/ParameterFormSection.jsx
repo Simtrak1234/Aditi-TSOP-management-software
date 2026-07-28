@@ -60,132 +60,6 @@ function ParamCard({ param, valueObj, onChange }) {
     </div>
   );
 }
-function AddParamModal({ onClose, onSaved, defaultTeam, defaultDomain, allTeams }) {
-    const [form, setForm] = useState({
-        name: '',
-        category: '',
-        hint: '',
-        dataType: 'yesno',
-        required: false,
-        teams: defaultTeam ? [defaultTeam._id] : [],
-        domains: defaultDomain ? [defaultDomain] : [],
-    });
-    const [saving, setSaving] = useState(false);
-
-    const toggleTeam = (id) => {
-        setForm(f => ({
-            ...f,
-            teams: f.teams.includes(id) ? f.teams.filter(t => t !== id) : [...f.teams, id]
-        }));
-    };
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        setSaving(true);
-        try {
-            await api.post('/api/parameters', { ...form, enabled: true });
-            onSaved();
-            onClose();
-        } catch (err) {
-            console.error(err);
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    return (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
-            <div className="card w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
-                <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-base font-bold text-surface-900">Add Parameter</h2>
-                    <button onClick={onClose} className="text-surface-400 hover:text-surface-700 text-lg">✕</button>
-                </div>
-                <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-                    <div>
-                        <label className="block text-xs font-semibold text-surface-600 mb-1">Name *</label>
-                        <input
-                            className="input"
-                            value={form.name}
-                            onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                            placeholder="e.g. Minutes shared"
-                            required
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-semibold text-surface-600 mb-1">Category *</label>
-                        <input
-                            className="input"
-                            value={form.category}
-                            onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
-                            placeholder="e.g. Documentation"
-                            required
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-semibold text-surface-600 mb-1">Hint</label>
-                        <input
-                            className="input"
-                            value={form.hint}
-                            onChange={e => setForm(f => ({ ...f, hint: e.target.value }))}
-                            placeholder="Short helper text"
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-semibold text-surface-600 mb-1">Type</label>
-                        <select className="input" value={form.dataType} onChange={e => setForm(f => ({ ...f, dataType: e.target.value }))}>
-                            <option value="yesno">Yes / No</option>
-                            <option value="number">Number</option>
-                            <option value="text">Text</option>
-                            <option value="url">URL</option>
-                        </select>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <input
-                            type="checkbox"
-                            id="req-check"
-                            checked={form.required}
-                            onChange={e => setForm(f => ({ ...f, required: e.target.checked }))}
-                        />
-                        <label htmlFor="req-check" className="text-xs text-surface-600">Required field</label>
-                    </div>
-
-                    {/* Team multi-select */}
-                    <div>
-                        <label className="block text-xs font-semibold text-surface-600 mb-1">
-                            Apply to teams
-                            <span className="text-surface-400 font-normal ml-1">(leave empty = global)</span>
-                        </label>
-                        <div className="border border-surface-200 rounded-lg p-2 max-h-36 overflow-y-auto flex flex-col gap-1">
-                            {allTeams.map(t => (
-                                <label key={t._id} className="flex items-center gap-2 cursor-pointer hover:bg-surface-50 px-1 py-0.5 rounded">
-                                    <input
-                                        type="checkbox"
-                                        checked={form.teams.includes(t._id)}
-                                        onChange={() => toggleTeam(t._id)}
-                                    />
-                                    <span className="text-xs text-surface-700">{t.name}</span>
-                                    {t.domain && (
-                                        <span className="text-[10px] bg-surface-100 text-surface-500 px-1.5 py-0.5 rounded-full">{t.domain}</span>
-                                    )}
-                                    {defaultTeam && t._id === defaultTeam._id && (
-                                        <span className="text-[10px] text-blue-500">current</span>
-                                    )}
-                                </label>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className="flex gap-2 pt-2 border-t border-surface-100">
-                        <button type="button" onClick={onClose} className="btn-secondary flex-1">Cancel</button>
-                        <button type="submit" disabled={saving} className="btn-primary flex-1">
-                            {saving ? 'Adding…' : 'Add Parameter'}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    );
-}
 
 /* ── Main section ──────────────────────────────────────────────── */
 export default function ParameterFormSection({ values = {}, onChange, team }) {
@@ -196,15 +70,8 @@ export default function ParameterFormSection({ values = {}, onChange, team }) {
   const [filterCategory, setFilterCategory] = useState('All');
 
   const [errorMsg, setErrorMsg] = useState('');
-    const [teams, setTeams] = useState([]);
-    const [showAddParam, setShowAddParam] = useState(false);
-
-    useEffect(() => {
-        api.get('/api/teams').then(({ data }) => setTeams(data)).catch(() => {});
-    }, []);
-
-
-    // Capture initial values so parameters don't jump around while filling the form
+  
+  // Capture initial values so parameters don't jump around while filling the form
   const initialValuesRef = useRef(values);
 
   useEffect(() => {
@@ -299,13 +166,6 @@ export default function ParameterFormSection({ values = {}, onChange, team }) {
           <div className="text-xs font-bold text-surface-700">{counts.green}/{activeParams.length}</div>
           <div className="text-[10px] text-surface-400">completed</div>
         </div>
-          <button
-              type="button"
-              onClick={() => setShowAddParam(true)}
-              className="btn-secondary text-xs px-2.5 py-1"
-          >
-              + Add Parameter
-          </button>
       </div>
 
       {/* ── Progress bar ── */}
@@ -382,19 +242,6 @@ export default function ParameterFormSection({ values = {}, onChange, team }) {
           ))
         )}
       </div>
-        {showAddParam && (
-            <AddParamModal
-                onClose={() => setShowAddParam(false)}
-                onSaved={() => {
-                    api.get('/api/parameters?enabled=true')
-                        .then(({ data }) => setParams(data))
-                        .catch(() => {});
-                }}
-                defaultTeam={team}
-                defaultDomain={team?.domain}
-                allTeams={teams}
-            />
-        )}
     </div>
   );
 }

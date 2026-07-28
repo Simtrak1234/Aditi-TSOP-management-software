@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../api';
+import { useAuth } from './AuthContext';
 
 const ConstraintContext = createContext(null);
 
@@ -14,10 +15,15 @@ const DEFAULT_CONSTRAINTS = {
 export function ConstraintProvider({ children }) {
   const [constraints, setConstraints] = useState(DEFAULT_CONSTRAINTS);
   const [loading, setLoading] = useState(true);
+  const { token } = useAuth();
 
-  // Fetch constraints from API on mount
+  // Fetch constraints from API when token changes
   useEffect(() => {
     const fetchConstraints = async () => {
+      if (!token) {
+        setLoading(false);
+        return;
+      }
       try {
         const { data } = await api.get('/api/constraints');
         setConstraints(data);
@@ -28,7 +34,7 @@ export function ConstraintProvider({ children }) {
       }
     };
     fetchConstraints();
-  }, []);
+  }, [token]);
 
   // Update constraints optimistically then persist
   const updateConstraints = useCallback(async (patch) => {

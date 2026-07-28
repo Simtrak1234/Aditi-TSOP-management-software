@@ -44,13 +44,16 @@ function Toggle({ label, checked, onChange, description }) {
   );
 }
 
-export default function ParameterConfigModal({ param, teams = [], allParams = [], onClose, onSave }) {
+export default function ParameterConfigModal({ param, teams = [], allParams = [], onClose, onSave, fixedTeamId }) {
   const [form, setForm] = useState(param ? {
     name: param.name ?? '', category: param.category ?? 'General',
     enabled: param.enabled ?? true,
     required: param.required ?? false, hint: param.hint ?? '',
     domains: param.domains ?? [], teams: param.teams ?? []
-  } : { ...EMPTY_FORM });
+  } : {
+    ...EMPTY_FORM,
+    teams: fixedTeamId ? [fixedTeamId] : []
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [isCustom, setIsCustom] = useState(false);
@@ -217,72 +220,76 @@ export default function ParameterConfigModal({ param, teams = [], allParams = []
             )}
           </div>
 
-          {/* Target Domains */}
-          <div>
-            <Label>Target Domains (leave empty for all)</Label>
-            <div className="flex flex-col gap-2 mt-1">
-              <select
-                className="w-full border border-surface-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-surface-400 bg-white"
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val && !form.domains.includes(val)) {
-                    set('domains', [...form.domains, val]);
-                  }
-                  e.target.value = "";
-                }}
-              >
-                <option value="">— Add a Domain —</option>
-                {DOMAIN_OPTIONS.filter(d => !form.domains.includes(d)).map(d => (
-                  <option key={d} value={d}>{d}</option>
-                ))}
-              </select>
-              {form.domains.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {form.domains.map(d => (
-                    <span key={d} className="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800 flex items-center border border-blue-200">
-                      {d}
-                      <button type="button" onClick={() => set('domains', form.domains.filter(x => x !== d))} className="ml-1.5 text-blue-500 hover:text-blue-900 font-bold">×</button>
-                    </span>
-                  ))}
+          {!fixedTeamId && (
+            <>
+              {/* Target Domains */}
+              <div>
+                <Label>Target Domains (leave empty for all)</Label>
+                <div className="flex flex-col gap-2 mt-1">
+                  <select
+                    className="w-full border border-surface-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-surface-400 bg-white"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val && !form.domains.includes(val)) {
+                        set('domains', [...form.domains, val]);
+                      }
+                      e.target.value = "";
+                    }}
+                  >
+                    <option value="">— Add a Domain —</option>
+                    {DOMAIN_OPTIONS.filter(d => !form.domains.includes(d)).map(d => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                  {form.domains.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {form.domains.map(d => (
+                        <span key={d} className="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800 flex items-center border border-blue-200">
+                          {d}
+                          <button type="button" onClick={() => set('domains', form.domains.filter(x => x !== d))} className="ml-1.5 text-blue-500 hover:text-blue-900 font-bold">×</button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          </div>
+              </div>
 
-          {/* Target Teams */}
-          <div>
-            <Label>Target Teams (leave empty for all)</Label>
-            <div className="flex flex-col gap-2 mt-1">
-              <select
-                className="w-full border border-surface-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-surface-400 bg-white"
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val && !form.teams.includes(val)) {
-                    set('teams', [...form.teams, val]);
-                  }
-                  e.target.value = "";
-                }}
-              >
-                <option value="">— Add a Team —</option>
-                {teams.filter(t => !form.teams.includes(t._id)).map(t => (
-                  <option key={t._id} value={t._id}>{t.name}</option>
-                ))}
-              </select>
-              {form.teams.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {form.teams.map(tid => {
-                    const t = teams.find(x => x._id === tid);
-                    return (
-                      <span key={tid} className="px-2 py-1 text-xs rounded bg-purple-100 text-purple-800 flex items-center border border-purple-200">
-                        {t ? t.name : tid}
-                        <button type="button" onClick={() => set('teams', form.teams.filter(x => x !== tid))} className="ml-1.5 text-purple-500 hover:text-purple-900 font-bold">×</button>
-                      </span>
-                    );
-                  })}
+              {/* Target Teams */}
+              <div>
+                <Label>Target Teams (leave empty for all)</Label>
+                <div className="flex flex-col gap-2 mt-1">
+                  <select
+                    className="w-full border border-surface-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-surface-400 bg-white"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val && !form.teams.includes(val)) {
+                        set('teams', [...form.teams, val]);
+                      }
+                      e.target.value = "";
+                    }}
+                  >
+                    <option value="">— Add a Team —</option>
+                    {teams.filter(t => !form.teams.includes(t._id)).map(t => (
+                      <option key={t._id} value={t._id}>{t.name}</option>
+                    ))}
+                  </select>
+                  {form.teams.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {form.teams.map(tid => {
+                        const t = teams.find(x => x._id === tid);
+                        return (
+                          <span key={tid} className="px-2 py-1 text-xs rounded bg-purple-100 text-purple-800 flex items-center border border-purple-200">
+                            {t ? t.name : tid}
+                            <button type="button" onClick={() => set('teams', form.teams.filter(x => x !== tid))} className="ml-1.5 text-purple-500 hover:text-purple-900 font-bold">×</button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          </div>          {/* Hint */}
+              </div>
+            </>
+          )}          {/* Hint */}
           <div>
             <Label>Hint / Description (optional)</Label>
             <Input

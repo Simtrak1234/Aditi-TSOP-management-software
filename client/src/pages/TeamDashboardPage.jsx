@@ -2,10 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import api from '../api';
 import MeetingDetailsModal from '../components/MeetingDetailsModal';
-import ParamDistributionChart from '../components/ParamDistributionChart';
-import RadialParameterMatrix from '../components/RadialParameterMatrix';
-import MeetingsList from '../components/MeetingsList';
-import ParameterPerformanceSection from '../components/ParameterPerformanceSection';
+import MeetingHistory from '../components/MeetingHistory';
 import { evaluateParam, STATUS_STYLES } from '../utils/paramEval';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -54,12 +51,10 @@ function MeetingParametersPanel({ meeting, allParams }) {
 
     // Build value map for this meeting
     const valueMap = {};
-    (meeting?.parameters || []).forEach(({ parameterId, value, status }) => {
-        // support both plain values and {value, status} objects
-        valueMap[String(parameterId)] = typeof value === 'object' && value !== null
-            ? value
-            : { value, status };
+    (meeting?.parameters || []).forEach(({ parameterId, value }) => {
+        valueMap[String(parameterId)] = value;
     });
+
     // Sort: empty → red → yellow → green
     const STATUS_ORDER = { empty: 0, red: 1, yellow: 2, green: 3 };
     const sorted = [...allParams].sort((a, b) => {
@@ -114,16 +109,16 @@ function MeetingParametersPanel({ meeting, allParams }) {
             </div>
 
             {/* Params by category */}
-            <div className="flex flex-col gap-4 max-h-80 overflow-y-auto pr-1">
-            {Object.entries(byCategory).map(([cat, params]) => (
+            <div className="flex flex-col gap-4">
+                {Object.entries(byCategory).map(([cat, params]) => (
                     <div key={cat}>
                         <p className="text-[10px] font-bold text-surface-400 uppercase tracking-wider mb-2">{cat}</p>
                         <div className="flex flex-col gap-1.5">
                             {params.map(p => {
-                                const valueObj = valueMap[String(p._id)];
-                                const status = evaluateParam(p, valueObj);
+                                const val = valueMap[String(p._id)];
+                                const status = evaluateParam(p, val);
                                 const s = STATUS_STYLES[status];
-                                const displayVal = valueObj?.value || null;
+                                const displayVal = (val === null || val === undefined || val === '') ? null : String(val);
                                 return (
                                     <div key={p._id} className={`flex items-start gap-2 px-3 py-2 rounded-lg border ${s.bg} ${s.border}`}>
                                         <div className={`w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0 ${s.dot}`} />
@@ -259,7 +254,7 @@ function LatestSnapshot({ meeting, onClick }) {
 }
 
 // ─── Main ─────────────────────────────────────────────────────────
-export default function TeamDashboardPage() {
+export default function TeamDetailPage() {
     const { teamId } = useParams();
     const navigate = useNavigate();
 
@@ -357,21 +352,13 @@ export default function TeamDashboardPage() {
                         value={`${completionPct}%`}
                         accent={completionPct >= 75 ? 'text-green-700' : completionPct >= 40 ? 'text-amber-600' : 'text-red-600'}
                         sub={`${totalDone} / ${totalGoal} sessions`}
-                    /> 
+                    />
                     <StatCard label="Sessions Done" value={totalDone} accent="text-green-700" />
                     <StatCard
                         label="Avg Attendance"
                         value={`${avgAttendance}%`}
                         accent={avgAttendance >= 75 ? 'text-green-700' : avgAttendance >= 50 ? 'text-amber-600' : 'text-red-600'}
                     />
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="md:col-span-2">
-                        <ParamDistributionChart meetings={meetings} />
-                    </div>
-                    <div className="md:col-span-1">
-                        <RadialParameterMatrix meetings={meetings} />
-                    </div>
                 </div>
 
                 {/* Latest Meeting + Attendance Trend */}
@@ -392,16 +379,13 @@ export default function TeamDashboardPage() {
                         <MeetingParametersPanel meeting={latest} allParams={allParams} />
                     </div>
                 )}
-                {/*ParameterPerformanceSection*/}
 
-                <div>
-                    <ParameterPerformanceSection meetings={meetings} allParams={allParams} />
-                </div>
                 {/* Role Presence */}
                 <RolePresenceChart meetings={meetings} />
-                {/* Meetings List */}
+
+                {/* Full Meeting History */}
                 <div className="bg-white rounded-xl border border-surface-200 p-5 shadow-sm">
-                    <MeetingsList meetings={team.meetings} teamId={teamId} />
+                    <MeetingHistory meetings={team.meetings} teamName={team.name} />
                 </div>
 
             </main>

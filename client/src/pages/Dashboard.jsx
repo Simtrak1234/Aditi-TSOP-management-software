@@ -11,15 +11,8 @@ export default function Dashboard() {
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-    const [allParams, setAllParams] = useState([]);
 
-    useEffect(() => {
-        api.get('/api/parameters?enabled=true')
-            .then(({ data }) => setAllParams(data))
-            .catch(() => {});
-    }, []);
-
-    // Fetch teams once
+  // Fetch teams once
   useEffect(() => {
     const fetchTeams = async () => {
       try {
@@ -93,7 +86,8 @@ export default function Dashboard() {
             ) : (
               <div className="flex flex-col gap-2">
                 {scoredTeams.map((team) => (
-                    <TeamCard key={team._id} team={team} allParams={allParams} />                ))}
+                  <TeamCard key={team._id} team={team} />
+                ))}
               </div>
             )}
           </>

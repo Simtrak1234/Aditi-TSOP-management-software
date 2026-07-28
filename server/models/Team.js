@@ -36,6 +36,7 @@ const teamSchema = new mongoose.Schema(
     meetings: [meetingSchema],
     // Admin-managed custom parameter categories specific to this team
     customCategories: [{ type: String, trim: true }],
+    pausedParameters: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Parameter' }],
   },
   { timestamps: true }
 );
