@@ -3,7 +3,13 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import api from '../api';
 import MeetingDetailsModal from '../components/MeetingDetailsModal';
 import MeetingHistory from '../components/MeetingHistory';
+import ProfileModal from '../components/ProfileModal';
+import { MeetingModal } from './AdminPanel';
+import { useAuth } from '../context/AuthContext';
+import TeamParametersModal from '../components/TeamParametersModal';
 import { evaluateParam, STATUS_STYLES } from '../utils/paramEval';
+import { hasMeetingDraft } from '../utils/draftStorage';
+import { exportTeamMeetingDataCSV } from '../utils/csvExporter';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
     LineChart, Line, ResponsiveContainer,
@@ -257,29 +263,67 @@ function LatestSnapshot({ meeting, onClick }) {
 export default function TeamDetailPage() {
     const { teamId } = useParams();
     const navigate = useNavigate();
+    const { user } = useAuth();
 
     const [team, setTeam] = useState(null);
     const [allParams, setAllParams] = useState([]);
     const [loading, setLoading] = useState(true);
     const [selectedDetails, setSelectedDetails] = useState(null);
+    const [meetingModal, setMeetingModal] = useState(null);
+    const [showProfileModal, setShowProfileModal] = useState(false);
+    const [showParamModal, setShowParamModal] = useState(false);
+
+    const canEdit = user && (
+        user.role === 'superadmin' ||
+        user.role === 'admin' ||
+        (user.role === 'team_manager' && user.teams?.some(t => (t._id || t) === teamId))
+    );
+
+    const fetchTeam = async () => {
+        try {
+            const [teamRes, paramRes] = await Promise.all([
+                api.get(`/api/teams/${teamId}`),
+                api.get('/api/parameters?enabled=true'),
+            ]);
+            setTeam(teamRes.data);
+            setAllParams(paramRes.data);
+        } catch (err) {
+            console.error(err);
+        }
+    };
 
     useEffect(() => {
         const load = async () => {
-            try {
-                const [teamRes, paramRes] = await Promise.all([
-                    api.get(`/api/teams/${teamId}`),
-                    api.get('/api/parameters?enabled=true'),
-                ]);
-                setTeam(teamRes.data);
-                setAllParams(paramRes.data);
-            } catch (err) {
-                console.error(err);
-            } finally {
-                setLoading(false);
-            }
+            setLoading(true);
+            await fetchTeam();
+            setLoading(false);
         };
         load();
     }, [teamId]);
+
+    const saveMeeting = async (form) => {
+        const { meeting } = meetingModal || {};
+        try {
+            if (meeting?._id) {
+                await api.put(`/api/teams/${teamId}/meetings/${meeting._id}`, form);
+            } else {
+                await api.post(`/api/teams/${teamId}/meetings`, form);
+            }
+            await fetchTeam();
+        } catch (err) {
+            alert(err?.response?.data?.message || 'Failed to save meeting');
+        }
+    };
+
+    const deleteMeeting = async (meetingId) => {
+        if (!confirm('Delete this meeting?')) return;
+        try {
+            await api.delete(`/api/teams/${teamId}/meetings/${meetingId}`);
+            await fetchTeam();
+        } catch (err) {
+            alert(err?.response?.data?.message || 'Failed to delete meeting');
+        }
+    };
 
     if (loading) {
         return (
@@ -314,34 +358,81 @@ export default function TeamDetailPage() {
         <div className="min-h-screen bg-surface-50">
             {/* Nav */}
             <header className="bg-white border-b border-surface-200 sticky top-0 z-30 shadow-sm">
-                <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm">
-                        <Link to="/" className="text-surface-400 hover:text-surface-700 transition-colors">Dashboard</Link>
+                <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 min-h-[3.5rem] flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-sm flex-wrap">
+                        {user?.role === 'superadmin' || user?.role === 'admin' ? (
+                            <Link to="/admin" className="text-surface-400 hover:text-surface-700 transition-colors">Admin</Link>
+                        ) : user?.role === 'team_manager' ? (
+                            <Link to="/team-panel" className="text-surface-400 hover:text-surface-700 transition-colors">Team Panel</Link>
+                        ) : null}
                         <span className="text-surface-300">/</span>
                         <span className="font-semibold text-surface-900">{team.name}</span>
                     </div>
-                    <button onClick={() => navigate(-1)} className="btn-secondary text-xs px-3 py-1.5">← Back</button>
+                    <div className="flex items-center gap-2 flex-wrap shrink-0">
+                        <button
+                            onClick={() => setShowProfileModal(true)}
+                            className="text-xs font-semibold text-surface-600 hover:text-surface-900 px-3 py-1.5 rounded-lg hover:bg-surface-100 transition-colors"
+                        >
+                            Edit Profile
+                        </button>
+                        <button onClick={() => navigate(-1)} className="btn-secondary text-xs px-3 py-1.5">← Back</button>
+                    </div>
                 </div>
             </header>
+
+            {showProfileModal && (
+                <ProfileModal onClose={() => setShowProfileModal(false)} />
+            )}
 
             <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
 
                 {/* Team Header */}
-                <div className="bg-white rounded-xl border border-surface-200 p-5 shadow-sm flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-xl bg-blue-100 flex items-center justify-center shrink-0">
-                        <span className="text-blue-700 text-2xl font-bold">{team.name?.[0]?.toUpperCase() || 'T'}</span>
-                    </div>
-                    <div>
-                        <h1 className="text-xl font-bold text-surface-900">{team.name}</h1>
-                        <div className="flex items-center gap-2 mt-1">
-                            {team.domain && (
-                                <span className="text-xs bg-surface-100 text-surface-600 border border-surface-200 px-2 py-0.5 rounded-full">
-                  {team.domain}
-                </span>
-                            )}
-                            <span className="text-xs text-surface-400">{meetings.length} meetings recorded</span>
+                <div className="bg-white rounded-xl border border-surface-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                        <div className="w-14 h-14 rounded-xl bg-blue-100 flex items-center justify-center shrink-0">
+                            <span className="text-blue-700 text-2xl font-bold">{team.name?.[0]?.toUpperCase() || 'T'}</span>
+                        </div>
+                        <div>
+                            <h1 className="text-xl font-bold text-surface-900">{team.name}</h1>
+                            <div className="flex items-center gap-2 mt-1">
+                                {team.domain && (
+                                    <span className="text-xs bg-surface-100 text-surface-600 border border-surface-200 px-2 py-0.5 rounded-full">
+                                      {team.domain}
+                                    </span>
+                                )}
+                                <span className="text-xs text-surface-400">{meetings.length} meetings recorded</span>
+                            </div>
                         </div>
                     </div>
+                    {canEdit && (
+                        <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
+                            <button
+                                onClick={() => exportTeamMeetingDataCSV({ teamName: team?.name || 'Team', meetings: team?.meetings || [], allParameters: allParams || [] })}
+                                className="btn-secondary text-sm flex items-center gap-1"
+                                title="Export Parameter Data CSV for reporting"
+                            >
+                                📥 Export CSV
+                            </button>
+                            <button
+                                onClick={() => setShowParamModal(true)}
+                                className="btn-secondary text-sm"
+                            >
+                                ⚙ Manage Parameters
+                            </button>
+                            <button
+                                id="add-meeting-detail-btn"
+                                onClick={() => setMeetingModal({ team })}
+                                className="btn-primary text-sm flex items-center gap-1.5"
+                            >
+                                + Add Meeting
+                                {hasMeetingDraft(team?._id) && (
+                                    <span className="bg-amber-100 text-amber-800 text-[10px] px-1.5 py-0.5 rounded font-semibold border border-amber-300">
+                                        📝 Draft
+                                    </span>
+                                )}
+                            </button>
+                        </div>
+                    )}
                 </div>
 
                 {/* Stat Cards */}
@@ -371,21 +462,41 @@ export default function TeamDetailPage() {
                 </div>
 
                 {/* Latest Meeting Parameters */}
-                {latest && allParams.length > 0 && (
-                    <div>
-                        <p className="text-xs text-surface-500 font-semibold uppercase tracking-wider mb-2">
-                            Parameters — Latest Meeting ({fmtDate(latest.date)})
-                        </p>
-                        <MeetingParametersPanel meeting={latest} allParams={allParams} />
-                    </div>
-                )}
+                {latest && allParams.length > 0 && (() => {
+                    const activeParams = allParams.filter(p => {
+                        const hasVal = (latest?.parameters || []).some(({ parameterId }) => String(parameterId) === String(p._id));
+                        if (hasVal) return true;
+                        if (team?.pausedParameters && team.pausedParameters.some(id => String(id) === String(p._id))) {
+                            return false;
+                        }
+                        const isGlobal = (!p.teams || p.teams.length === 0) && (!p.domains || p.domains.length === 0);
+                        if (isGlobal) return true;
+                        if (p.teams && p.teams.some(t => String(t._id || t) === String(teamId))) return true;
+                        if (team?.domain && p.domains && p.domains.includes(team.domain)) return true;
+                        return false;
+                    });
+                    if (activeParams.length === 0) return null;
+                    return (
+                        <div>
+                            <p className="text-xs text-surface-500 font-semibold uppercase tracking-wider mb-2">
+                                Parameters — Latest Meeting ({fmtDate(latest.date)})
+                            </p>
+                            <MeetingParametersPanel meeting={latest} allParams={activeParams} />
+                        </div>
+                    );
+                })()}
 
                 {/* Role Presence */}
                 <RolePresenceChart meetings={meetings} />
 
                 {/* Full Meeting History */}
                 <div className="bg-white rounded-xl border border-surface-200 p-5 shadow-sm">
-                    <MeetingHistory meetings={team.meetings} teamName={team.name} />
+                    <MeetingHistory
+                        meetings={team.meetings}
+                        teamName={team.name}
+                        onEdit={canEdit ? (m) => setMeetingModal({ team, meeting: m }) : null}
+                        onDelete={canEdit ? deleteMeeting : null}
+                    />
                 </div>
 
             </main>
@@ -394,7 +505,29 @@ export default function TeamDetailPage() {
                 <MeetingDetailsModal
                     meeting={selectedDetails.meeting}
                     teamName={selectedDetails.teamName}
+                    team={team}
                     onClose={() => setSelectedDetails(null)}
+                />
+            )}
+
+            {meetingModal && (
+                <MeetingModal
+                    team={meetingModal.team}
+                    meeting={meetingModal.meeting}
+                    teamName={team.name}
+                    onClose={() => setMeetingModal(null)}
+                    onSave={saveMeeting}
+                />
+            )}
+            {showParamModal && (
+                <TeamParametersModal
+                    teamId={teamId}
+                    teamName={team.name}
+                    teamDomain={team.domain}
+                    onClose={() => {
+                        setShowParamModal(false);
+                        fetchTeam();
+                    }}
                 />
             )}
         </div>
