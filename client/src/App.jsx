@@ -7,6 +7,8 @@ import TeamAdminPage from './pages/TeamAdminPage';
 import TeamDashboardPage from './pages/TeamDashboardPage';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import MeetingDetailPage from './pages/MeetingDetailPage';
+
 
 // ── Shared loading spinner ────────────────────────────────────────
 function Spinner() {
@@ -56,6 +58,7 @@ function App() {
 
                         {/* Authenticated */}
                         <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+                        <Route path="/teams/:teamId/meetings/:meetingId" element={<MeetingDetailPage />} />
 
                         {/* Admin panel — superadmin + admin */}
                         <Route path="/admin" element={<AdminRoute><AdminPanel /></AdminRoute>} />

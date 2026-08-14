@@ -6,14 +6,15 @@ import SummaryBar from '../components/SummaryBar';
 import TeamCard from '../components/TeamCard';
 import { useConstraints } from '../context/ConstraintContext';
 import { useAuth, ROLE_LABELS, ROLE_COLORS } from '../context/AuthContext';
-
 import ProfileModal from '../components/ProfileModal';
 
 export default function Dashboard() {
     const { constraints } = useConstraints();
     const { user, logout, isAdmin, isTeamManager } = useAuth();
     const navigate = useNavigate();
+
     const [teams, setTeams] = useState([]);
+    const [allParams, setAllParams] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [showProfileModal, setShowProfileModal] = useState(false);
@@ -24,6 +25,13 @@ export default function Dashboard() {
             navigate('/team-panel', { replace: true });
         }
     }, [user, navigate]);
+
+    // Fetch parameters
+    useEffect(() => {
+        api.get('/api/parameters?enabled=true')
+            .then(({ data }) => setAllParams(data))
+            .catch(() => {});
+    }, []);
 
     // Fetch teams once
     useEffect(() => {
@@ -52,7 +60,7 @@ export default function Dashboard() {
                         <div className="px-2.5 py-1 bg-surface-800 rounded-lg flex items-center justify-center shrink-0">
                             <span className="text-white text-xs font-bold tracking-wider">Adore</span>
                         </div>
-                        <span className="font-bold text-surface-900 text-sm shrink-0">TeamTrak Dashboard</span>
+                        <span className="font-bold text-surface-900 text-sm shrink-0">Team Manager</span>
                         {user && (
                             <span className={`text-xs border px-2.5 py-0.5 rounded-full font-medium shrink-0 ${ROLE_COLORS[user.role] || 'bg-surface-100 text-surface-600 border-surface-200'}`}>
                 {user.username} · {ROLE_LABELS[user.role] ?? user.role}
@@ -77,20 +85,24 @@ export default function Dashboard() {
                                 ⚙ Team Panel
                             </Link>
                         ) : null}
-                        <button
-                            onClick={() => setShowProfileModal(true)}
-                            id="edit-profile-btn"
-                            className="text-xs font-semibold text-surface-600 hover:text-surface-900 px-3 py-1.5 rounded-lg hover:bg-surface-100 transition-colors"
-                        >
-                            Edit Profile
-                        </button>
-                        <button
-                            onClick={logout}
-                            id="logout-btn"
-                            className="text-xs font-semibold text-red-500 hover:text-red-700 px-3 py-1.5 rounded-lg hover:bg-red-50/50 transition-colors"
-                        >
-                            Sign Out
-                        </button>
+                        {user && (
+                            <>
+                                <button
+                                    onClick={() => setShowProfileModal(true)}
+                                    id="edit-profile-btn"
+                                    className="text-xs font-semibold text-surface-600 hover:text-surface-900 px-3 py-1.5 rounded-lg hover:bg-surface-100 transition-colors"
+                                >
+                                    Edit Profile
+                                </button>
+                                <button
+                                    onClick={logout}
+                                    id="logout-btn"
+                                    className="text-xs font-semibold text-red-500 hover:text-red-700 px-3 py-1.5 rounded-lg hover:bg-red-50/50 transition-colors"
+                                >
+                                    Sign Out
+                                </button>
+                            </>
+                        )}
                     </div>
                 </div>
             </header>
@@ -136,7 +148,7 @@ export default function Dashboard() {
                         ) : (
                             <div className="flex flex-col gap-2">
                                 {scoredTeams.map((team) => (
-                                    <TeamCard key={team._id} team={team} />
+                                    <TeamCard key={team._id} team={team} allParams={allParams} />
                                 ))}
                             </div>
                         )}
